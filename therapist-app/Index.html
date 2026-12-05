@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>טיפול שמוליק</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --ink: #1d2433; --muted: #667085; --line: #e3e6eb;
+    --accent: #3b6fd8; --accent-soft: #e8effc; --good: #1f8a4c; --good-soft: #e6f4ec;
+    --warn: #b7791f; --warn-soft: #fdf3e1; --bad: #c0392b; --bad-soft: #fbeaea;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--ink); font-size: 15px; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 12px 16px; display: flex; align-items: center; gap: 16px; position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 18px; margin: 0; white-space: nowrap; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; }
+  nav button { background: none; border: 0; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 15px; color: var(--muted); }
+  nav button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  main { max-width: 1000px; margin: 0 auto; padding: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 16px; margin: 0 0 12px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .stat .v { font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .stat .l { color: var(--muted); font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row .grow { flex: 1; min-width: 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .empty { color: var(--muted); padding: 8px 0; }
+  .btn { background: var(--accent); color: #fff; border: 0; padding: 9px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-block; }
+  .btn.sec { background: var(--card); color: var(--ink); border: 1px solid var(--line); font-weight: 500; }
+  .btn.bad { background: var(--bad-soft); color: var(--bad); }
+  .btn.small { padding: 5px 10px; font-size: 13px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .pcard { display: flex; gap: 12px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; cursor: pointer; }
+  .pcard:hover { border-color: var(--accent); }
+  .avatar { width: 52px; height: 52px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 20px; flex-shrink: 0; overflow: hidden; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .avatar.big { width: 88px; height: 88px; font-size: 32px; cursor: pointer; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: var(--accent-soft); color: var(--accent); }
+  .tag.good { background: var(--good-soft); color: var(--good); }
+  .tag.warn { background: var(--warn-soft); color: var(--warn); }
+  .tag.bad { background: var(--bad-soft); color: var(--bad); }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; overflow-x: auto; }
+  .tabs button { background: none; border: 0; padding: 10px 12px; cursor: pointer; font-size: 14px; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
+  .tabs button.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  input, select, textarea { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 15px; font-family: inherit; background: #fff; color: var(--ink); }
+  textarea { min-height: 90px; resize: vertical; }
+  .form { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  .form .full { grid-column: 1 / -1; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .session { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+  .session .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .session .fields { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-bottom: 8px; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(20, 25, 35, .45); display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; z-index: 20; overflow-y: auto; }
+  .modal { background: var(--card); border-radius: 14px; padding: 20px; width: 100%; max-width: 640px; }
+  .modal h2 { margin-top: 0; font-size: 18px; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 8px; display: none; z-index: 30; }
+  #loading { position: fixed; top: 0; left: 0; right: 0; height: 3px; background: var(--accent); display: none; z-index: 40; animation: load 1s infinite; }
+  @keyframes load { 0% { opacity: .3; } 50% { opacity: 1; } 100% { opacity: .3; } }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: right; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  .day { margin-bottom: 14px; }
+  .day h3 { font-size: 14px; margin: 0 0 6px; color: var(--muted); }
+  .ev { padding: 8px 10px; border-radius: 8px; background: var(--bg); margin-bottom: 6px; display: flex; gap: 10px; align-items: center; }
+  .ev.mine { background: var(--accent-soft); cursor: pointer; }
+  .chart svg { width: 100%; height: auto; }
+  .linkbox { background: var(--bg); padding: 10px; border-radius: 8px; word-break: break-all; font-size: 13px; direction: ltr; text-align: left; }
+  @media (max-width: 640px) {
+    header { flex-direction: column; align-items: stretch; gap: 8px; }
+    nav { justify-content: space-between; }
+    nav button { padding: 8px 6px; font-size: 14px; }
+    main { padding: 12px; }
+  }
+</style>
+</head>
+<body>
+<div id="loading"></div>
+<header>
+  <h1>טיפול שמוליק</h1>
+  <nav id="nav">
+    <button data-v="dashboard">ראשי</button>
+    <button data-v="patients">מטופלים</button>
+    <button data-v="calendar">יומן</button>
+    <button data-v="payments">תשלומים</button>
+    <button data-v="settings">הגדרות</button>
+  </nav>
+</header>
+<main id="app"></main>
+<div id="modal"></div>
+<div id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- כלים ---------- */
+  var app = document.getElementById('app');
+  var pending = 0;
+
+  function call(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    pending++; document.getElementById('loading').style.display = 'block';
+    return new Promise(function (resolve, reject) {
+      var done = function () { if (--pending <= 0) { pending = 0; document.getElementById('loading').style.display = 'none'; } };
+      google.script.run
+        .withSuccessHandler(function (r) { done(); resolve(r); })
+        .withFailureHandler(function (e) { done(); toast('שגיאה: ' + (e && e.message ? e.message : e)); reject(e); })[fn].apply(null, args);
+    });
+  }
+
+  function h(s) {
+    return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.style.display = 'block';
+    clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, 3500);
+  }
+
+  var DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+  function fmtDate(iso) { iso = String(iso || ''); return iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : ''; }
+  function fmtTime(iso) { return String(iso || '').slice(11, 16); }
+  function fmtDT(iso) { return fmtDate(iso) + (String(iso).length > 10 ? ' ' + fmtTime(iso) : ''); }
+  function dayName(iso) { var d = new Date(String(iso).slice(0, 10) + 'T12:00:00'); return DAYS[d.getDay()]; }
+  function money(n) { return '₪' + Number(n || 0).toLocaleString('he-IL'); }
+  function todayIso() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function pad(n) { return n < 10 ? '0' + n : String(n); }
+  function age(birth) {
+    if (!birth) return '';
+    var b = new Date(birth + 'T12:00:00'), n = new Date();
+    var a = n.getFullYear() - b.getFullYear();
+    if (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) a--;
+    return isNaN(a) ? '' : 'גיל ' + a;
+  }
+  function initial(name) { return h(String(name || '?').trim().charAt(0)); }
+  function attTag(a) {
+    var cls = a === 'התקיימה' ? 'good' : a === 'בוטלה' ? 'bad' : '';
+    return '<span class="tag ' + cls + '">' + h(a) + '</span>';
+  }
+
+  function readFile(file) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result).split(',')[1]); };
+      r.onerror = reject;
+      r.readAsDataURL(file);
+    });
+  }
+
+  /** מקטין תמונה ל-600 פיקסלים לכל היותר ומחזיר base64 של JPEG */
+  function shrinkImage(file) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () {
+        var max = 600, w = img.width, hgt = img.height, k = Math.min(1, max / Math.max(w, hgt));
+        var c = document.createElement('canvas');
+        c.width = Math.round(w * k); c.height = Math.round(hgt * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', 0.85).split(',')[1]);
+      };
+      img.onerror = reject;
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  function waPhone(phone) {
+    var d = String(phone || '').replace(/\D/g, '');
+    if (d.charAt(0) === '0') d = '972' + d.slice(1);
+    return d;
+  }
+
+  var photoCache = {};
+  /** טוען את כל התמונות שחסרות במטמון בקריאה אחת לשרת */
+  function loadPhotos(box, list) {
+    var els = Array.prototype.slice.call(box.querySelectorAll('[data-photo]'));
+    var withPhoto = {};
+    list.forEach(function (p) { if (p.photoId) withPhoto[p.id] = true; });
+    var show = function (el, url) { if (url) el.innerHTML = '<img alt="" src="' + url + '">'; };
+    var missing = [];
+    els.forEach(function (el) {
+      var id = el.getAttribute('data-photo');
+      if (!withPhoto[id]) return;
+      if (photoCache[id] !== undefined) show(el, photoCache[id]); else missing.push(id);
+    });
+    if (!missing.length) return;
+    google.script.run.withSuccessHandler(function (map) {
+      missing.forEach(function (id) { photoCache[id] = map[id] || ''; });
+      els.forEach(function (el) { var id = el.getAttribute('data-photo'); if (map[id]) show(el, map[id]); });
+    }).photosData(missing);
+  }
+
+  function modal(html) {
+    var m = document.getElementById('modal');
+    m.innerHTML = '<div class="modal-bg"><div class="modal">' + html + '</div></div>';
+    m.querySelector('.modal-bg').addEventListener('click', function (e) { if (e.target === this) closeModal(); });
+    return m.querySelector('.modal');
+  }
+  function closeModal() { document.getElementById('modal').innerHTML = ''; }
+
+  /* ---------- ניווט ---------- */
+  var current = { view: 'dashboard' };
+
+  function go(view, arg) {
+    current = { view: view, arg: arg };
+    var navView = view === 'patient' ? 'patients' : view;
+    Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-v') === navView);
+    });
+    window.scrollTo(0, 0);
+    VIEWS[view](arg);
+  }
+  function refresh() { VIEWS[current.view](current.arg); }
+
+  document.getElementById('nav').addEventListener('click', function (e) {
+    var v = e.target.getAttribute('data-v'); if (v) go(v);
+  });
+
+  /* ---------- מסכים ---------- */
+  var VIEWS = {};
+
+  VIEWS.dashboard = function () {
+    app.innerHTML = '<div class="empty">טוען...</div>';
+    call('getDashboard').then(function (d) {
+      var html = '<h2 style="margin:4px 0 16px">שלום ' + h(d.therapistName) + '</h2>' +
+        '<div class="grid" style="margin-bottom:16px">' +
+        '<div class="stat"><div class="l">מטופלים פעילים</div><div class="v">' + d.activeCount + '</div></div>' +
+        '<div class="stat"><div class="l">פגישות בשבוע הקרוב</div><div class="v">' + d.upcoming.length + '</div></div>' +
+        '<div class="stat"><div class="l">הכנסות החודש</div><div class="v">' + money(d.monthIncome) + '</div></div>' +
+        '<div class="stat"><div class="l">יתרות פתוחות</div><div class="v" style="color:' + (d.totalDue > 0 ? 'var(--bad)' : 'inherit') + '">' + money(d.totalDue) + '</div></div>' +
+        '</div>';
+
+      html += '<div class="card"><h2>פגישות בשבוע הקרוב</h2>' + (d.upcoming.length ? d.upcoming.map(function (s) {
+        return '<div class="row" data-p="' + h(s.patientId) + '" style="cursor:pointer"><div class="grow"><b>' + h(s.patientName) + '</b><div class="muted">יום ' + dayName(s.start) + ', ' + fmtDT(s.start) + '</div></div></div>';
+      }).join('') : '<div class="empty">אין פגישות מתוכננות. אפשר לקבוע פגישה מתוך תיק המטופל.</div>') + '</div>';
+
+      html += '<div class="card"><h2>פגישות שמחכות לסיכום</h2>' + (d.needSummary.length ? d.needSummary.map(function (s) {
+        return '<div class="row" data-p="' + h(s.patientId) + '" data-tab="sessions" style="cursor:pointer"><div class="grow"><b>' + h(s.patientName) + '</b><div class="muted">' + fmtDT(s.start) + '</div></div><span class="tag warn">חסר סיכום</span></div>';
+      }).join('') : '<div class="empty">כל הסיכומים מעודכנים.</div>') + '</div>';
+
+      html += '<div class="card"><h2>יתרות לתשלום</h2>' + (d.debts.length ? d.debts.map(function (x) {
+        return '<div class="row" data-p="' + h(x.id) + '" data-tab="payments" style="cursor:pointer"><div class="grow"><b>' + h(x.name) + '</b></div><span class="tag bad">' + money(x.due) + '</span></div>';
+      }).join('') : '<div class="empty">אין חובות פתוחים.</div>') + '</div>';
+
+      app.innerHTML = html;
+      bindPatientLinks();
+    });
+  };
+
+  function bindPatientLinks() {
+    Array.prototype.forEach.call(app.querySelectorAll('[data-p]'), function (el) {
+      el.addEventListener('click', function () { go('patient', { id: el.getAttribute('data-p'), tab: el.getAttribute('data-tab') || 'details' }); });
+    });
+  }
+
+  var patientFilter = { status: 'פעיל', q: '' };
+
+  VIEWS.patients = function () {
+    app.innerHTML = '<div class="empty">טוען...</div>';
+    call('listPatients', patientFilter.status).then(function (list) {
+      app.innerHTML =
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px">' +
+        '<input id="q" placeholder="חיפוש לפי שם" value="' + h(patientFilter.q) + '" style="flex:1;min-width:160px">' +
+        '<select id="st" style="width:auto"><option value="פעיל">פעילים</option><option value="ארכיון">ארכיון</option></select>' +
+        '<button class="btn" id="add">+ מטופל חדש</button></div>' +
+        '<div class="grid" id="plist"></div>';
+      document.getElementById('st').value = patientFilter.status;
+      document.getElementById('st').onchange = function () { patientFilter.status = this.value; VIEWS.patients(); };
+      document.getElementById('add').onclick = function () { patientForm(null); };
+      var q = document.getElementById('q');
+      var draw = function () {
+        var term = q.value.trim(); patientFilter.q = term;
+        var items = list.filter(function (p) { return !term || p.name.indexOf(term) >= 0 || String(p.parentName).indexOf(term) >= 0; });
+        var box = document.getElementById('plist');
+        box.innerHTML = items.length ? items.map(function (p) {
+          return '<div class="pcard" data-p="' + h(p.id) + '"><div class="avatar" data-photo="' + h(p.id) + '">' + initial(p.name) + '</div>' +
+            '<div class="grow" style="min-width:0"><b>' + h(p.name) + '</b><div class="muted">' + h(age(p.birthDate)) +
+            (p.nextSession ? ' · הבאה: ' + fmtDT(p.nextSession) : '') + '</div>' +
+            (p.balance.due > 0 ? '<span class="tag bad">יתרה ' + money(p.balance.due) + '</span>' : '') + '</div></div>';
+        }).join('') : '<div class="empty">' + (list.length ? 'לא נמצאו מטופלים.' : (patientFilter.status === 'פעיל' ? 'עדיין אין מטופלים. לחץ על "מטופל חדש" כדי להתחיל.' : 'הארכיון ריק.')) + '</div>';
+        loadPhotos(box, list);
+        bindPatientLinks();
+      };
+      q.oninput = draw; draw();
+    });
+  };
+
+  function patientForm(p) {
+    p = p || {};
+    var f = function (key, label, type, full) {
+      return '<div' + (full ? ' class="full"' : '') + '><label>' + label + '</label>' +
+        (type === 'textarea' ? '<textarea name="' + key + '">' + h(p[key]) + '</textarea>'
+          : '<input name="' + key + '" type="' + (type || 'text') + '" value="' + h(p[key]) + '"' + (type === 'tel' ? ' dir="ltr"' : '') + '>') + '</div>';
+    };
+    var m = modal('<h2>' + (p.id ? 'עריכת פרטים' : 'מטופל חדש') + '</h2><form class="form" id="pf">' +
+      f('name', 'שם הילד *') + f('birthDate', 'תאריך לידה', 'date') +
+      f('parentName', 'שם ההורה') + f('parentPhone', 'טלפון הורה', 'tel') +
+      f('parentEmail', 'מייל הורה', 'email') + f('startDate', 'תאריך התחלה', 'date') +
+      f('price', 'מחיר לפגישה (₪)', 'number') +
+      f('reason', 'סיבת פנייה', 'textarea', true) + f('notes', 'הערות', 'textarea', true) +
+      '</form><div class="actions"><button class="btn" id="save">שמירה</button><button class="btn sec" id="cancel">ביטול</button></div>');
+    m.querySelector('#cancel').onclick = closeModal;
+    m.querySelector('#save').onclick = function () {
+      var data = { id: p.id };
+      Array.prototype.forEach.call(m.querySelectorAll('[name]'), function (el) { data[el.name] = el.value; });
+      if (!data.name.trim()) { toast('חובה למלא שם'); return; }
+      this.disabled = true;
+      var btn = this;
+      call('savePatient', data).then(function (id) {
+        closeModal(); toast('נשמר');
+        go('patient', { id: id, tab: 'details' });
+      }, function () { btn.disabled = false; });
+    };
+  }
+
+  /* ----- תיק מטופל ----- */
+  var TABS = [['details', 'פרטים'], ['progress', 'התקדמות'], ['sessions', 'פגישות וסיכומים'], ['payments', 'תשלומים'], ['files', 'טפסים'], ['parent', 'קישור להורה']];
+
+  VIEWS.patient = function (arg) {
+    app.innerHTML = '<div class="empty">טוען...</div>';
+    call('getPatient', arg.id).then(function (p) {
+      var archived = p.status === 'ארכיון';
+      app.innerHTML =
+        '<div class="card" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">' +
+        '<div class="avatar big" id="photo" title="לחץ להעלאת תמונה">' + initial(p.name) + '</div>' +
+        '<input type="file" id="photoInput" accept="image/*" style="display:none">' +
+        '<div class="grow" style="min-width:180px"><h2 style="margin:0 0 4px;font-size:20px">' + h(p.name) + (archived ? ' <span class="tag warn">ארכיון</span>' : '') + '</h2>' +
+        '<div class="muted">' + h(age(p.birthDate)) + (p.parentName ? ' · הורה: ' + h(p.parentName) : '') + '</div>' +
+        '<div class="muted">' + (p.nextSession ? 'פגישה הבאה: יום ' + dayName(p.nextSession) + ', ' + fmtDT(p.nextSession) : 'אין פגישה מתוכננת') + '</div></div>' +
+        '<div style="text-align:left"><div class="muted">יתרה לתשלום</div><div style="font-size:22px;font-weight:700;color:' + (p.balance.due > 0 ? 'var(--bad)' : 'var(--good)') + '">' + money(p.balance.due) + '</div></div>' +
+        '</div>' +
+        '<div class="tabs" id="tabs">' + TABS.map(function (t) { return '<button data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+        '<div id="tab"></div>';
+
+      var ph = document.getElementById('photo');
+      photoCache[p.id] = p.photo || '';
+      if (p.photo) ph.innerHTML = '<img alt="" src="' + p.photo + '">';
+      ph.onclick = function () { document.getElementById('photoInput').click(); };
+      document.getElementById('photoInput').onchange = function () {
+        var file = this.files[0]; if (!file) return;
+        shrinkImage(file).then(function (b64) {
+          return call('uploadPhoto', p.id, b64, 'image/jpeg', 'photo.jpg');
+        }).then(function (url) {
+          photoCache[p.id] = url; p.photoId = 'x';
+          ph.innerHTML = '<img alt="" src="' + url + '">'; toast('התמונה עודכנה');
+        });
+      };
+
+      var showTab = function (t) {
+        current.arg.tab = t;
+        Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-t') === t); });
+        TAB[t](p, document.getElementById('tab'), archived);
+      };
+      document.getElementById('tabs').onclick = function (e) { var t = e.target.getAttribute('data-t'); if (t) showTab(t); };
+      showTab(arg.tab || 'details');
+    });
+  };
+
+  var TAB = {};
+
+  TAB.details = function (p, el, archived) {
+    var row = function (l, v) { return v ? '<div class="row"><div class="muted" style="width:120px">' + l + '</div><div class="grow" style="white-space:pre-wrap">' + v + '</div></div>' : ''; };
+    el.innerHTML = '<div class="card">' +
+      row('תאריך לידה', h(fmtDate(p.birthDate))) + row('שם ההורה', h(p.parentName)) +
+      row('טלפון', p.parentPhone ? '<a href="tel:' + h(p.parentPhone) + '" dir="ltr">' + h(p.parentPhone) + '</a>' : '') +
+      row('מייל', p.parentEmail ? '<a href="mailto:' + h(p.parentEmail) + '">' + h(p.parentEmail) + '</a>' : '') +
+      row('תאריך התחלה', h(fmtDate(p.startDate))) + row('מחיר לפגישה', money(p.price)) +
+      row('סיבת פנייה', h(p.reason)) + row('הערות', h(p.notes)) +
+      row('פגישות שהתקיימו', String(p.balance.sessionsDone)) +
+      '<div class="actions"><button class="btn" id="edit">עריכת פרטים</button>' +
+      (p.folderUrl ? '<a class="btn sec" target="_blank" href="' + h(p.folderUrl) + '">פתח תיקייה בדרייב</a>' : '') +
+      (archived ? '<button class="btn sec" id="restore">החזר מהארכיון</button>' : '<button class="btn bad" id="archive">העבר לארכיון</button>') +
+      '</div></div>';
+    el.querySelector('#edit').onclick = function () { patientForm(p); };
+    var a = el.querySelector('#archive');
+    if (a) a.onclick = function () {
+      var m = modal('<h2>להעביר את ' + h(p.name) + ' לארכיון?</h2><p>התיקייה תעבור לתיקיית הארכיון בדרייב, הפגישות העתידיות יבוטלו ביומן, וקישור ההורה יפסיק לעבוד. אפשר להחזיר מהארכיון בכל רגע.</p>' +
+        '<div class="actions"><button class="btn bad" id="yes">כן, העבר לארכיון</button><button class="btn sec" id="no">ביטול</button></div>');
+      m.querySelector('#no').onclick = closeModal;
+      m.querySelector('#yes').onclick = function () {
+        this.disabled = true;
+        call('archivePatient', p.id).then(function () { closeModal(); toast('הועבר לארכיון'); go('patients'); });
+      };
+    };
+    var r = el.querySelector('#restore');
+    if (r) r.onclick = function () { call('restorePatient', p.id).then(function () { toast('הוחזר לפעילים'); refresh(); }); };
+  };
+
+  TAB.progress = function (p, el, archived) {
+    var points = p.sessions.filter(function (s) { return s.score !== '' && s.score !== null && !isNaN(Number(s.score)); })
+      .sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+    el.innerHTML = '<div class="card"><h2>ציון התקדמות לאורך זמן</h2><div class="chart">' + chart(points) + '</div>' +
+      '<div class="muted">הציון (1 עד 10) נקבע בכל פגישה בלשונית "פגישות וסיכומים".</div></div>' +
+      '<div class="card"><h2>יעדים טיפוליים</h2><div id="goals"></div>' +
+      (archived ? '' : '<div style="display:flex;gap:8px;margin-top:12px"><input id="goalText" placeholder="יעד חדש, למשל: ביטוי רגשות במילים"><button class="btn" id="addGoal">הוספה</button></div>') + '</div>';
+    var gl = el.querySelector('#goals');
+    gl.innerHTML = p.goals.length ? p.goals.map(function (g) {
+      var achieved = g.status === 'הושג';
+      return '<div class="row"><div class="grow"' + (achieved ? ' style="text-decoration:line-through;color:var(--muted)"' : '') + '>' + h(g.text) + '</div>' +
+        '<span class="tag ' + (achieved ? 'good' : '') + '">' + h(g.status) + '</span>' +
+        (archived ? '' : '<button class="btn sec small" data-g="' + h(g.id) + '" data-s="' + (achieved ? 'בעבודה' : 'הושג') + '">' + (achieved ? 'החזר לעבודה' : 'סמן כהושג') + '</button>' +
+          '<button class="btn sec small" data-del="' + h(g.id) + '">מחיקה</button>') + '</div>';
+    }).join('') : '<div class="empty">עדיין אין יעדים.</div>';
+    Array.prototype.forEach.call(gl.querySelectorAll('[data-g]'), function (b) {
+      b.onclick = function () { call('setGoalStatus', b.getAttribute('data-g'), b.getAttribute('data-s')).then(refresh); };
+    });
+    Array.prototype.forEach.call(gl.querySelectorAll('[data-del]'), function (b) {
+      b.onclick = function () { call('deleteGoal', b.getAttribute('data-del')).then(refresh); };
+    });
+    var add = el.querySelector('#addGoal');
+    if (add) add.onclick = function () {
+      var t = el.querySelector('#goalText').value.trim(); if (!t) return;
+      call('addGoal', p.id, t).then(refresh);
+    };
+  };
+
+  function chart(points) {
+    if (!points.length) return '<div class="empty">עדיין אין ציונים. אחרי שתזין ציון בפגישה, הגרף יופיע כאן.</div>';
+    var W = 640, H = 220, L = 40, R = 16, T = 16, B = 36;
+    var n = points.length;
+    var x = function (i) { return n === 1 ? (L + W - R) / 2 : L + i * (W - L - R) / (n - 1); };
+    var y = function (v) { return T + (10 - v) * (H - T - B) / 9; };
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="גרף התקדמות">';
+    [1, 4, 7, 10].forEach(function (v) {
+      svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#e3e6eb"/>' +
+        '<text x="' + (L - 8) + '" y="' + (y(v) + 4) + '" font-size="12" fill="#667085" text-anchor="end">' + v + '</text>';
+    });
+    var path = points.map(function (pt, i) { return (i ? 'L' : 'M') + x(i) + ' ' + y(Number(pt.score)); }).join(' ');
+    svg += '<path d="' + path + '" fill="none" stroke="#3b6fd8" stroke-width="2.5"/>';
+    var step = Math.max(1, Math.ceil(n / 8));
+    points.forEach(function (pt, i) {
+      svg += '<circle cx="' + x(i) + '" cy="' + y(Number(pt.score)) + '" r="4" fill="#3b6fd8"><title>' + h(fmtDate(pt.start) + ': ' + pt.score) + '</title></circle>';
+      if (i % step === 0 || i === n - 1) svg += '<text x="' + x(i) + '" y="' + (H - 12) + '" font-size="11" fill="#667085" text-anchor="middle">' + h(fmtDate(pt.start).slice(0, 5)) + '</text>';
+    });
+    return svg + '</svg>';
+  }
+
+  var DOMAINS = ['', 'רגשי', 'חברתי', 'התנהגותי', 'משפחתי', 'לימודי'];
+
+  TAB.sessions = function (p, el, archived) {
+    var d = new Date(); d.setDate(d.getDate() + 1);
+    var html = archived ? '' : '<div class="card"><h2>קביעת פגישה</h2><div class="form">' +
+      '<div><label>תאריך</label><input type="date" id="sDate" value="' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '"></div>' +
+      '<div><label>שעה</label><input type="time" id="sTime" value="16:00"></div>' +
+      '<div><label>משך (דקות)</label><input type="number" id="sDur" value="45"></div>' +
+      '<div><label>חזרה</label><select id="sWeeks"><option value="1">פגישה אחת</option><option value="4">שבועי, 4 שבועות</option><option value="8">שבועי, 8 שבועות</option><option value="12">שבועי, 12 שבועות</option></select></div>' +
+      '</div><div class="actions"><button class="btn" id="sched">קבע ביומן</button></div></div>';
+    html += '<div class="card"><h2>פגישות</h2><div id="slist"></div></div>';
+    el.innerHTML = html;
+
+    var sc = el.querySelector('#sched');
+    if (sc) sc.onclick = function () {
+      var date = el.querySelector('#sDate').value, time = el.querySelector('#sTime').value;
+      if (!date || !time) { toast('בחר תאריך ושעה'); return; }
+      sc.disabled = true;
+      call('scheduleSessions', p.id, date + 'T' + time, el.querySelector('#sDur').value, el.querySelector('#sWeeks').value)
+        .then(function (n) { toast(n === 1 ? 'הפגישה נקבעה ביומן' : n + ' פגישות נקבעו ביומן'); refresh(); }, function () { sc.disabled = false; });
+    };
+
+    var list = el.querySelector('#slist');
+    if (!p.sessions.length) { list.innerHTML = '<div class="empty">עדיין אין פגישות.</div>'; return; }
+    var nowIso = todayIso() + 'T' + pad(new Date().getHours()) + ':' + pad(new Date().getMinutes());
+    list.innerHTML = p.sessions.map(function (s) {
+      var canceled = s.attendance === 'בוטלה';
+      var future = s.start > nowIso;
+      return '<div class="session" data-id="' + h(s.id) + '"><div class="head"><div><b>יום ' + dayName(s.start) + ', ' + fmtDT(s.start) + '</b> ' + attTag(s.attendance) +
+        (s.sentAt ? ' <span class="tag good">נשלח להורה ' + fmtDate(s.sentAt) + '</span>' : '') + '</div>' +
+        (canceled || archived ? '' : '<button class="btn sec small" data-cancel>בטל פגישה</button>') + '</div>' +
+        (canceled ? '' :
+          '<div class="fields">' +
+          '<div><label>מצב</label><select data-f="attendance">' + ['מתוכננת', 'התקיימה', 'בוטלה'].map(function (o) { return '<option' + (o === s.attendance ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div>' +
+          '<div><label>ציון התקדמות</label><select data-f="score"><option value="">-</option>' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (o) { return '<option' + (String(o) === String(s.score) ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div>' +
+          '<div><label>תחום</label><select data-f="domain">' + DOMAINS.map(function (o) { return '<option value="' + o + '"' + (o === s.domain ? ' selected' : '') + '>' + (o || '-') + '</option>'; }).join('') + '</select></div>' +
+          '<div><label>לשתף עם ההורה</label><select data-f="share"><option' + (s.share !== 'כן' ? ' selected' : '') + '>לא</option><option' + (s.share === 'כן' ? ' selected' : '') + '>כן</option></select></div>' +
+          '</div>' +
+          (future && s.attendance === 'מתוכננת' ? '' : '<label>סיכום טיפול</label><textarea data-f="summary" placeholder="מה עשינו, מה עלה, מה הלאה">' + h(s.summary) + '</textarea>') +
+          (archived ? '' : '<div class="actions"><button class="btn small" data-save>שמירה</button>' +
+            (p.parentEmail && !(future && s.attendance === 'מתוכננת') ? '<button class="btn sec small" data-send>שמור ושלח סיכום להורה במייל</button>' : '') + '</div>')) +
+        '</div>';
+    }).join('');
+
+    var collect = function (box) {
+      var data = { id: box.getAttribute('data-id') };
+      Array.prototype.forEach.call(box.querySelectorAll('[data-f]'), function (f) { data[f.getAttribute('data-f')] = f.value; });
+      if (data.summary && data.summary.trim() && data.attendance === 'מתוכננת') data.attendance = 'התקיימה';
+      return data;
+    };
+    Array.prototype.forEach.call(list.querySelectorAll('.session'), function (box) {
+      var id = box.getAttribute('data-id');
+      var save = box.querySelector('[data-save]');
+      if (save) save.onclick = function () { save.disabled = true; call('updateSession', collect(box)).then(function () { toast('נשמר'); refresh(); }, function () { save.disabled = false; }); };
+      var send = box.querySelector('[data-send]');
+      if (send) send.onclick = function () {
+        var data = collect(box);
+        if (!data.summary || !data.summary.trim()) { toast('כתוב סיכום לפני השליחה'); return; }
+        var m = modal('<h2>לשלוח את הסיכום ל-' + h(p.parentEmail) + '?</h2><p class="muted">הסיכום יישלח מהמייל שלך, יישמר כמסמך בתיקיית "סיכומי טיפול" של הילד, ויוצג גם בדף ההורה.</p>' +
+          '<div class="actions"><button class="btn" id="yes">שלח</button><button class="btn sec" id="no">ביטול</button></div>');
+        m.querySelector('#no').onclick = closeModal;
+        m.querySelector('#yes').onclick = function () {
+          this.disabled = true;
+          call('sendSummary', id, data)
+            .then(function () { closeModal(); toast('הסיכום נשלח'); refresh(); }, closeModal);
+        };
+      };
+      var cancel = box.querySelector('[data-cancel]');
+      if (cancel) cancel.onclick = function () {
+        var m = modal('<h2>לבטל את הפגישה?</h2><p>הפגישה תימחק מהיומן ותסומן כ"בוטלה".</p><div class="actions"><button class="btn bad" id="yes">בטל פגישה</button><button class="btn sec" id="no">חזרה</button></div>');
+        m.querySelector('#no').onclick = closeModal;
+        m.querySelector('#yes').onclick = function () { this.disabled = true; call('cancelSession', id).then(function () { closeModal(); toast('הפגישה בוטלה'); refresh(); }); };
+      };
+    });
+  };
+
+  var METHODS = ['מזומן', 'ביט', 'פייבוקס', 'העברה בנקאית', 'צ\'ק', 'אשראי'];
+
+  TAB.payments = function (p, el, archived) {
+    var b = p.balance;
+    el.innerHTML = '<div class="grid" style="margin-bottom:16px">' +
+      '<div class="stat"><div class="l">פגישות שהתקיימו</div><div class="v">' + b.sessionsDone + '</div></div>' +
+      '<div class="stat"><div class="l">לחיוב (' + money(p.price) + ' לפגישה)</div><div class="v">' + money(b.charged) + '</div></div>' +
+      '<div class="stat"><div class="l">שולם</div><div class="v">' + money(b.paid) + '</div></div>' +
+      '<div class="stat"><div class="l">יתרה</div><div class="v" style="color:' + (b.due > 0 ? 'var(--bad)' : 'var(--good)') + '">' + money(b.due) + '</div></div></div>' +
+      (archived ? '' : '<div class="card"><h2>רישום תשלום</h2><div class="form">' +
+        '<div><label>תאריך</label><input type="date" id="pDate" value="' + todayIso() + '"></div>' +
+        '<div><label>סכום (₪)</label><input type="number" id="pAmount" value="' + h(b.due > 0 ? b.due : p.price) + '"></div>' +
+        '<div><label>אמצעי תשלום</label><select id="pMethod">' + METHODS.map(function (m) { return '<option>' + m + '</option>'; }).join('') + '</select></div>' +
+        '<div><label>הערה</label><input id="pNote"></div></div>' +
+        '<div class="actions"><button class="btn" id="addPay">שמירת תשלום</button></div></div>') +
+      '<div class="card"><h2>היסטוריית תשלומים</h2>' + (p.payments.length ?
+        '<table><tr><th>תאריך</th><th>סכום</th><th>אמצעי</th><th>הערה</th><th></th></tr>' + p.payments.map(function (x) {
+          return '<tr><td>' + fmtDate(x.date) + '</td><td>' + money(x.amount) + '</td><td>' + h(x.method) + '</td><td>' + h(x.note) + '</td><td>' +
+            (archived ? '' : '<button class="btn sec small" data-del="' + h(x.id) + '">מחיקה</button>') + '</td></tr>';
+        }).join('') + '</table>' : '<div class="empty">עדיין אין תשלומים.</div>') + '</div>';
+    var add = el.querySelector('#addPay');
+    if (add) add.onclick = function () {
+      add.disabled = true;
+      call('addPayment', { patientId: p.id, date: el.querySelector('#pDate').value, amount: el.querySelector('#pAmount').value,
+        method: el.querySelector('#pMethod').value, note: el.querySelector('#pNote').value })
+        .then(function () { toast('התשלום נרשם'); refresh(); }, function () { add.disabled = false; });
+    };
+    Array.prototype.forEach.call(el.querySelectorAll('[data-del]'), function (btn) {
+      btn.onclick = function () {
+        var m = modal('<h2>למחוק את התשלום?</h2><div class="actions"><button class="btn bad" id="yes">מחיקה</button><button class="btn sec" id="no">ביטול</button></div>');
+        m.querySelector('#no').onclick = closeModal;
+        m.querySelector('#yes').onclick = function () { call('deletePayment', btn.getAttribute('data-del')).then(function () { closeModal(); refresh(); }); };
+      };
+    });
+  };
+
+  TAB.files = function (p, el, archived) {
+    el.innerHTML = '<div class="card"><h2>טפסים ומסמכים</h2>' +
+      (archived ? '' : '<div class="actions" style="margin:0 0 12px"><label class="btn" style="color:#fff;margin:0">העלאת קובץ<input type="file" id="fileIn" multiple style="display:none"></label>' +
+        (p.folderUrl ? '<a class="btn sec" target="_blank" href="' + h(p.folderUrl) + '">פתח תיקייה בדרייב</a>' : '') + '</div>') +
+      '<div id="flist">' + fileRows(p.files) + '</div></div>';
+    var input = el.querySelector('#fileIn');
+    if (input) input.onchange = function () {
+      var files = Array.prototype.slice.call(this.files);
+      var tooBig = files.filter(function (f) { return f.size > 20 * 1024 * 1024; });
+      if (tooBig.length) { toast('קובץ גדול מ-20MB, העלה אותו ישירות לדרייב'); return; }
+      files.reduce(function (chain, f) {
+        return chain.then(function () { return readFile(f); }).then(function (b64) { return call('uploadForm', p.id, b64, f.type || 'application/octet-stream', f.name); });
+      }, Promise.resolve()).then(function (list) {
+        if (list) el.querySelector('#flist').innerHTML = fileRows(list);
+        toast('הקבצים הועלו');
+      });
+    };
+  };
+
+  function fileRows(files) {
+    return files.length ? files.map(function (f) {
+      return '<div class="row"><div class="grow"><a target="_blank" href="' + h(f.url) + '">' + h(f.name) + '</a><div class="muted">' + h(f.folder) + ' · ' + fmtDate(f.date) + '</div></div></div>';
+    }).join('') : '<div class="empty">עדיין אין קבצים.</div>';
+  }
+
+  TAB.parent = function (p, el, archived) {
+    if (archived) { el.innerHTML = '<div class="card"><div class="empty">קישור ההורה מבוטל כשהמטופל בארכיון.</div></div>'; return; }
+    var msg = function (link) {
+      return 'שלום' + (p.parentName ? ' ' + p.parentName : '') + ', זה הקישור האישי למעקב אחרי ההתקדמות של ' + p.name + ': ' + link;
+    };
+    var draw = function (link) {
+      el.innerHTML = '<div class="card"><h2>קישור אישי להורה</h2>' +
+        '<p class="muted">ההורה רואה בקישור רק: שם ותמונה, גרף ההתקדמות, יעדים, הפגישה הבאה, וסיכומים שסימנת "לשתף". בלי סיסמה ובלי חשבון גוגל.</p>' +
+        (link ? '<div class="linkbox" id="lnk">' + h(link) + '</div><div class="actions">' +
+          '<button class="btn" id="copy">העתקה</button>' +
+          (p.parentPhone ? '<a class="btn sec" target="_blank" href="https://wa.me/' + waPhone(p.parentPhone) + '?text=' + encodeURIComponent(msg(link)) + '">שליחה בוואטסאפ</a>' : '') +
+          (p.parentEmail ? '<a class="btn sec" target="_blank" href="mailto:' + h(p.parentEmail) + '?subject=' + encodeURIComponent('מעקב טיפול - ' + p.name) + '&body=' + encodeURIComponent(msg(link)) + '">שליחה במייל</a>' : '') +
+          '<a class="btn sec" target="_blank" href="' + h(link) + '">תצוגה מקדימה</a>' +
+          '<button class="btn sec" id="regen">קישור חדש (הישן יפסיק לעבוד)</button>' +
+          '<button class="btn bad" id="revoke">ביטול הקישור</button></div>'
+          : '<div class="actions"><button class="btn" id="create">יצירת קישור</button></div>') + '</div>';
+      var c = el.querySelector('#create'), r = el.querySelector('#regen'), v = el.querySelector('#revoke'), cp = el.querySelector('#copy');
+      var make = function () { call('createParentLink', p.id).then(function (l) { p.parentLink = l; draw(l); toast('נוצר קישור'); }); };
+      if (c) c.onclick = make;
+      if (r) r.onclick = make;
+      if (v) v.onclick = function () { call('revokeParentLink', p.id).then(function () { p.parentLink = ''; draw(''); toast('הקישור בוטל'); }); };
+      if (cp) cp.onclick = function () {
+        var done = function () { toast('הקישור הועתק'); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function () { selectLink(); });
+        else selectLink();
+      };
+    };
+    var selectLink = function () {
+      var range = document.createRange(); range.selectNodeContents(el.querySelector('#lnk'));
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      toast('הקישור מסומן, העתק אותו (Ctrl+C)');
+    };
+    draw(p.parentLink);
+  };
+
+  /* ----- יומן ----- */
+  var weekStart = null;
+  function sundayOf(d) { var x = new Date(d); x.setDate(x.getDate() - x.getDay()); return x; }
+  function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+
+  VIEWS.calendar = function () {
+    if (!weekStart) weekStart = sundayOf(new Date());
+    var startIso = iso(weekStart);
+    var end = new Date(weekStart); end.setDate(end.getDate() + 6);
+    app.innerHTML = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px">' +
+      '<button class="btn sec small" id="prev">שבוע קודם</button><b>' + fmtDate(startIso) + ' עד ' + fmtDate(iso(end)) + '</b>' +
+      '<button class="btn sec small" id="next">שבוע הבא</button></div><div id="week"><div class="empty">טוען...</div></div>' +
+      '<div class="muted">פגישות טיפול מסומנות בכחול. כדי לקבוע פגישה, היכנס לתיק המטופל.</div></div>';
+    document.getElementById('prev').onclick = function () { weekStart.setDate(weekStart.getDate() - 7); VIEWS.calendar(); };
+    document.getElementById('next').onclick = function () { weekStart.setDate(weekStart.getDate() + 7); VIEWS.calendar(); };
+    call('getWeek', startIso).then(function (events) {
+      var html = '';
+      for (var i = 0; i < 7; i++) {
+        var d = new Date(weekStart); d.setDate(d.getDate() + i);
+        var di = iso(d);
+        var evs = events.filter(function (e) { return e.start.slice(0, 10) === di; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; });
+        html += '<div class="day"><h3>יום ' + DAYS[i] + ', ' + fmtDate(di) + '</h3>' + (evs.length ? evs.map(function (e) {
+          return '<div class="ev' + (e.patientId ? ' mine' : '') + '"' + (e.patientId ? ' data-p="' + h(e.patientId) + '" data-tab="sessions"' : '') + '>' +
+            '<b style="width:48px">' + (e.allDay ? 'כל היום' : fmtTime(e.start)) + '</b><div class="grow">' + h(e.patientName || e.title) + '</div>' + (e.attendance ? attTag(e.attendance) : '') + '</div>';
+        }).join('') : '<div class="muted">אין אירועים</div>') + '</div>';
+      }
+      document.getElementById('week').innerHTML = html;
+      bindPatientLinks();
+    });
+  };
+
+  /* ----- תשלומים ----- */
+  VIEWS.payments = function () {
+    app.innerHTML = '<div class="empty">טוען...</div>';
+    call('getPayments').then(function (d) {
+      app.innerHTML =
+        '<div class="card"><h2>יתרות לפי מטופל</h2>' + (d.balances.length ? '<table><tr><th>מטופל</th><th>פגישות</th><th>לחיוב</th><th>שולם</th><th>יתרה</th></tr>' +
+          d.balances.map(function (b) {
+            return '<tr data-p="' + h(b.id) + '" data-tab="payments" style="cursor:pointer"><td>' + h(b.name) + (b.status === 'ארכיון' ? ' <span class="tag warn">ארכיון</span>' : '') + '</td><td>' + b.sessionsDone + '</td><td>' + money(b.charged) + '</td><td>' + money(b.paid) + '</td><td style="color:' + (b.due > 0 ? 'var(--bad)' : 'inherit') + '">' + money(b.due) + '</td></tr>';
+          }).join('') + '</table>' : '<div class="empty">אין מטופלים עדיין.</div>') + '</div>' +
+        '<div class="card"><h2>הכנסות לפי חודש</h2>' + (d.months.length ? '<table><tr><th>חודש</th><th>סה"כ</th></tr>' + d.months.map(function (m) {
+          return '<tr><td>' + m.month.slice(5, 7) + '/' + m.month.slice(0, 4) + '</td><td>' + money(m.total) + '</td></tr>';
+        }).join('') + '</table>' : '<div class="empty">אין תשלומים עדיין.</div>') + '</div>' +
+        '<div class="card"><h2>כל התשלומים</h2>' + (d.payments.length ? '<table><tr><th>תאריך</th><th>מטופל</th><th>סכום</th><th>אמצעי</th></tr>' + d.payments.map(function (x) {
+          return '<tr><td>' + fmtDate(x.date) + '</td><td>' + h(x.patientName) + '</td><td>' + money(x.amount) + '</td><td>' + h(x.method) + '</td></tr>';
+        }).join('') + '</table>' : '<div class="empty">אין תשלומים עדיין.</div>') + '</div>';
+      bindPatientLinks();
+    });
+  };
+
+  /* ----- הגדרות ----- */
+  VIEWS.settings = function () {
+    app.innerHTML = '<div class="empty">טוען...</div>';
+    call('getSettings').then(function (s) {
+      app.innerHTML = '<div class="card"><h2>הגדרות</h2><div class="form">' +
+        '<div><label>שם המטפל (מופיע במיילים ובדף ההורים)</label><input id="tn" value="' + h(s.therapistName) + '"></div>' +
+        '<div><label>מחיר ברירת מחדל לפגישה (₪)</label><input id="dp" type="number" value="' + h(s.defaultPrice) + '"></div>' +
+        '<div><label>משך פגישה ברירת מחדל (דקות)</label><input id="dd" type="number" value="' + h(s.defaultDuration) + '"></div>' +
+        '<div class="full"><label>כתובת דף ההורים (מקבלים אותה בהתקנת דף ההורים)</label><input id="pu" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec" value="' + h(s.parentUrl) + '"></div>' +
+        '</div><div class="actions"><button class="btn" id="save">שמירה</button></div></div>' +
+        '<div class="card"><h2>הנתונים שלך</h2>' +
+        '<div class="row"><div class="grow">גיליון הנתונים (אפשר לפתוח ולייצא לאקסל)</div><a class="btn sec small" target="_blank" href="' + h(s.sheetUrl) + '">פתיחה</a></div>' +
+        '<div class="row"><div class="grow">תיקיית המערכת בדרייב (כולל ארכיון)</div><a class="btn sec small" target="_blank" href="' + h(s.rootUrl) + '">פתיחה</a></div>' +
+        '<div class="row"><div class="grow">מזהה הגיליון (להתקנת דף ההורים)<div class="linkbox" style="margin-top:6px">' + h(s.sheetId) + '</div></div></div></div>';
+      document.getElementById('save').onclick = function () {
+        call('saveSettings', { therapistName: document.getElementById('tn').value, defaultPrice: document.getElementById('dp').value,
+          defaultDuration: document.getElementById('dd').value, parentUrl: document.getElementById('pu').value.trim() })
+          .then(function () { toast('ההגדרות נשמרו'); });
+      };
+    });
+  };
+
+  go('dashboard');
+})();
+</script>
+</body>
+</html>

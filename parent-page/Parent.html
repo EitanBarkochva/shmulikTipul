@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #f5f6f8; color: #1d2433; font-size: 16px; }
+  main { max-width: 680px; margin: 0 auto; padding: 16px; }
+  .card { background: #fff; border: 1px solid #e3e6eb; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+  .card h2 { font-size: 17px; margin: 0 0 12px; }
+  .top { display: flex; gap: 16px; align-items: center; }
+  .avatar { width: 84px; height: 84px; border-radius: 50%; background: #e8effc; color: #3b6fd8; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 700; overflow: hidden; flex-shrink: 0; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .muted { color: #667085; font-size: 14px; }
+  .next { font-size: 18px; font-weight: 600; }
+  svg { width: 100%; height: auto; }
+  .goal { padding: 8px 0; border-bottom: 1px solid #e3e6eb; display: flex; justify-content: space-between; gap: 8px; }
+  .goal:last-child { border-bottom: 0; }
+  .tag { padding: 2px 10px; border-radius: 999px; font-size: 13px; background: #e8effc; color: #3b6fd8; white-space: nowrap; }
+  .tag.good { background: #e6f4ec; color: #1f8a4c; }
+  .sum { padding: 12px 0; border-bottom: 1px solid #e3e6eb; }
+  .sum:last-child { border-bottom: 0; }
+  .sum p { margin: 6px 0 0; white-space: pre-wrap; line-height: 1.6; }
+  footer { text-align: center; color: #98a2b3; font-size: 13px; padding: 8px 0 24px; }
+</style>
+</head>
+<body>
+<main>
+<? if (!d) { ?>
+  <div class="card" style="text-align:center;margin-top:40px">
+    <h1>הקישור לא תקף</h1>
+    <p class="muted">ייתכן שהקישור בוטל או הוחלף בקישור חדש. אפשר לבקש קישור עדכני מ<?= therapist ?>.</p>
+  </div>
+<? } else { ?>
+  <div class="card top">
+    <div class="avatar"><? if (d.photo) { ?><img alt="" src="<?= d.photo ?>"><? } else { ?><?= d.name.charAt(0) ?><? } ?></div>
+    <div>
+      <h1><?= d.name ?></h1>
+      <div class="muted">מעקב טיפול אצל <?= therapist ?> · <?= d.sessionsDone ?> מפגשים עד היום</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>המפגש הבא</h2>
+    <? if (d.next) { ?><div class="next"><?= fmtNext(d.next) ?></div><? } else { ?><div class="muted">עדיין לא נקבע מפגש הבא.</div><? } ?>
+  </div>
+
+  <div class="card">
+    <h2>התקדמות</h2>
+    <? if (d.scores.length) { ?>
+      <?!= chartSvg(d.scores) ?>
+      <div class="muted">ציון התקדמות מ-1 עד 10 לפי הערכת המטפל בכל מפגש.</div>
+    <? } else { ?><div class="muted">עדיין אין נתוני התקדמות.</div><? } ?>
+  </div>
+
+  <? if (d.goals.length) { ?>
+  <div class="card">
+    <h2>יעדים</h2>
+    <? for (var i = 0; i < d.goals.length; i++) { var g = d.goals[i]; ?>
+      <div class="goal"><span><?= g.text ?></span><span class="tag <?= g.done ? 'good' : '' ?>"><?= g.done ? 'הושג' : 'בעבודה' ?></span></div>
+    <? } ?>
+  </div>
+  <? } ?>
+
+  <div class="card">
+    <h2>סיכומי מפגשים</h2>
+    <? if (d.summaries.length) { ?>
+      <? for (var j = 0; j < d.summaries.length; j++) { var s = d.summaries[j]; ?>
+        <div class="sum"><b><?= fmt(s.date) ?></b><p><?= s.text ?></p></div>
+      <? } ?>
+    <? } else { ?><div class="muted">עדיין לא שותפו סיכומים.</div><? } ?>
+  </div>
+  <footer>הדף הזה אישי. נא לא להעביר את הקישור לאחרים.</footer>
+<? } ?>
+</main>
+</body>
+</html>
