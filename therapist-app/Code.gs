@@ -516,10 +516,13 @@ function scheduleSessions(patientId, start, duration, weeks) {
   duration = Number(duration) || Number(props_().defaultDuration) || 45;
   weeks = Math.min(Math.max(Number(weeks) || 1, 1), 52);
   var cal = CalendarApp.getDefaultCalendar();
-  var first = parseLocal_(start);
+  parseLocal_(start); // בדיקת תקינות
+  var m = String(start).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/);
   var created = [];
   for (var i = 0; i < weeks; i++) {
-    var s = new Date(first.getTime() + i * 7 * 864e5);
+    // מקדמים בימים לפי לוח השנה ושומרים על אותה שעה מקומית, גם במעבר שעון קיץ/חורף
+    var day = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + i * 7));
+    var s = parseLocal_(day.toISOString().slice(0, 10) + 'T' + m[4]);
     var e = new Date(s.getTime() + duration * 60000);
     var ev = cal.createEvent('טיפול: ' + p.name, s, e, { description: 'TipulSmulik ' + p.id });
     var row = {
@@ -556,6 +559,11 @@ function updateSession(data) {
     var ev = eventFor_(s);
     if (ev) ev.setTime(start, end);
     changes.start = Utilities.formatDate(start, TZ, "yyyy-MM-dd'T'HH:mm");
+  }
+  if (changes.attendance === ATT_CANCELED && s.attendance !== ATT_CANCELED) {
+    var cev = eventFor_(s);
+    if (cev) cev.deleteEvent();
+    changes.eventId = '';
   }
   update_('sessions', function (r) { return r.id === data.id; }, changes);
   return true;

@@ -30,8 +30,7 @@ function doGet(e) {
   t.therapist = THERAPIST_NAME;
   return t.evaluate()
     .setTitle(data ? 'מעקב טיפול - ' + data.name : 'מעקב טיפול')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
-    .addMetaTag('robots', 'noindex, nofollow');
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
 // נתוני הילד נשמרים במטמון ל-5 דקות. בדיקת תוקף הקישור נעשית תמיד מול הגיליון,
