@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root { --bg:#f5f7fb; --card:#fff; --ink:#1d2433; --muted:#6b7385; --line:#e2e6ee;
+          --brand:#2457c5; --ok:#1f8a4c; --okbg:#e3f5ea; --bad:#c62828; --badbg:#fde2e1;
+          --late:#a86200; --latebg:#fff1d6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: "Assistant", "Segoe UI", Arial, sans-serif; background:var(--bg); color:var(--ink); font-size:16px; }
+  header { background:var(--brand); color:#fff; padding:12px 16px; }
+  header h1 { margin:0; font-size:19px; }
+  header .sub { opacity:.85; font-size:14px; margin-top:2px; }
+  nav { display:flex; gap:4px; padding:8px 12px 0; background:var(--brand); overflow-x:auto; }
+  nav button { background:transparent; color:#dbe5fb; border:0; padding:10px 14px; font-size:15px; border-radius:8px 8px 0 0; cursor:pointer; white-space:nowrap; font-family:inherit; }
+  nav button.active { background:var(--bg); color:var(--brand); font-weight:700; }
+  main { max-width:820px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; }
+  .row > label { flex:1 1 140px; display:flex; flex-direction:column; font-size:13px; color:var(--muted); gap:4px; }
+  input, select, textarea { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); width:100%; }
+  textarea { min-height:110px; }
+  button.btn { font:inherit; border:0; border-radius:8px; padding:10px 16px; cursor:pointer; background:var(--brand); color:#fff; font-weight:600; }
+  button.btn.secondary { background:#e8eefb; color:var(--brand); }
+  button.btn.danger { background:var(--badbg); color:var(--bad); }
+  button.btn:disabled { opacity:.5; cursor:default; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 12px; cursor:pointer; font:inherit; font-size:14px; }
+  .chip.on { border-color:var(--brand); background:#e8eefb; color:var(--brand); font-weight:600; }
+  .lesson-title { font-size:18px; font-weight:700; }
+  .topic { color:var(--muted); margin-top:4px; }
+  .students { display:flex; flex-direction:column; gap:6px; }
+  .stu { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:#fff; cursor:pointer; user-select:none; }
+  .stu img, .stu .ph { width:40px; height:40px; border-radius:50%; object-fit:cover; background:#e9edf4; flex:none; display:flex; align-items:center; justify-content:center; color:var(--muted); font-weight:700; }
+  .stu .nm { flex:1; font-weight:600; }
+  .stu .st { min-width:62px; text-align:center; border-radius:999px; padding:4px 10px; font-size:14px; font-weight:700; }
+  .stu.s-נוכח .st { background:var(--okbg); color:var(--ok); }
+  .stu.s-חיסור { border-color:#f3b7b3; } .stu.s-חיסור .st { background:var(--badbg); color:var(--bad); }
+  .stu.s-איחור { border-color:#f2d39a; } .stu.s-איחור .st { background:var(--latebg); color:var(--late); }
+  .stu input.note { width:140px; padding:4px 8px; font-size:13px; }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:12px; }
+  .msg { padding:10px 12px; border-radius:8px; margin:10px 0; }
+  .msg.ok { background:var(--okbg); color:var(--ok); } .msg.err { background:var(--badbg); color:var(--bad); }
+  .msg.warn { background:var(--latebg); color:var(--late); }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:right; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:13px; }
+  tr.conflict td { background:#fff6f5; }
+  .muted { color:var(--muted); font-size:14px; }
+  .hidden { display:none !important; }
+  td input { padding:5px 8px; }
+  .kpis { display:flex; flex-wrap:wrap; gap:10px; }
+  .kpi { flex:1 1 130px; border-radius:10px; padding:10px 12px; background:#f0f4fc; }
+  .kpi b { display:block; font-size:26px; line-height:1.2; }
+  .kpi span { font-size:13px; color:var(--muted); }
+  .kpi.good b { color:var(--ok); } .kpi.mid b { color:var(--late); } .kpi.low b { color:var(--bad); }
+  .meter { position:relative; height:10px; background:#e9edf4; border-radius:5px; min-width:80px; overflow:hidden; }
+  .meter i { position:absolute; inset:0 0 0 auto; border-radius:5px; background:var(--ok); }
+  .meter i.mid { background:#e0a020; } .meter i.low { background:var(--bad); }
+  .num { font-variant-numeric:tabular-nums; white-space:nowrap; font-weight:600; }
+  td.low { color:var(--bad); font-weight:700; }
+  h3.sec { margin:0 0 10px; font-size:17px; }
+  .badge { display:inline-block; min-width:20px; padding:0 6px; border-radius:10px; background:#ffd34d; color:#3a2a00; font-size:12px; font-weight:700; margin-right:4px; }
+  .st-tag { display:inline-block; border-radius:999px; padding:2px 10px; font-size:13px; font-weight:600; background:#eef1f6; color:var(--muted); white-space:nowrap; }
+  .st-פתוח { background:var(--latebg); color:var(--late); } .st-נלקח { background:#e8eefb; color:var(--brand); }
+  .st-אושר { background:var(--okbg); color:var(--ok); } .st-בוטל { text-decoration:line-through; }
+  .chip.busy { opacity:.55; }
+  .chip small { color:var(--muted); font-size:12px; }
+  td .btn { padding:6px 10px; font-size:14px; }
+  @media (max-width:560px) { .stu input.note { width:90px; } main { padding:12px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="school">מערכת צוות</h1>
+  <div class="sub" id="hello">טוען…</div>
+</header>
+<nav>
+  <button data-tab="att" class="active">נוכחות</button>
+  <button data-tab="exams">מבחנים</button>
+  <button data-tab="grades">ציונים</button>
+  <button data-tab="plan">תוכנית שנתית</button>
+  <button data-tab="rel">שיחרורים</button>
+  <button data-tab="sub" id="subTabBtn">מילוי מקום</button>
+  <button data-tab="indiv">שעות פרטניות</button>
+  <button data-tab="abs">היעדרויות</button>
+  <button data-tab="tr">הסעות</button>
+  <button data-tab="dash" id="dashTabBtn" class="hidden">דשבורד</button>
+</nav>
+<main>
+  <div id="globalMsg"></div>
+
+  <!-- נוכחות -->
+  <section id="tab-att">
+    <div class="card">
+      <div class="lesson-title" id="lessonTitle">…</div>
+      <div class="topic" id="lessonTopicView"></div>
+      <div class="chips" id="todayChips" style="margin-top:10px"></div>
+      <details style="margin-top:10px">
+        <summary class="muted">שיעור אחר / מילוי מקום</summary>
+        <div class="row" style="margin-top:10px">
+          <label>תאריך<input type="date" id="aDate"></label>
+          <label>שעה<select id="aPeriod"></select></label>
+          <label>כיתה<select id="aClass"></select></label>
+          <label>מקצוע<input id="aSubject" list="subjectsList"></label>
+        </div>
+        <div class="bar"><button class="btn secondary" id="loadLessonBtn">טעינת השיעור</button></div>
+      </details>
+    </div>
+    <div class="card hidden" id="attCard">
+      <label class="muted">נושא השיעור<input id="aTopic"></label>
+      <p class="muted">לחיצה על תלמיד מחליפה סטטוס: נוכח ← חיסור ← איחור</p>
+      <div id="savedNote" class="msg warn hidden">הנוכחות לשיעור הזה כבר נשמרה. שמירה נוספת תעדכן אותה.</div>
+      <div class="students" id="studentList"></div>
+      <div class="bar">
+        <button class="btn" id="saveAttBtn">שמירת נוכחות</button>
+        <button class="btn secondary" id="allPresentBtn">כולם נוכחים</button>
+        <span class="muted" id="attCounts"></span>
+      </div>
+      <div id="attMsg"></div>
+    </div>
+  </section>
+
+  <!-- מבחנים -->
+  <section id="tab-exams" class="hidden">
+    <div class="card">
+      <h3 style="margin-top:0" id="examFormTitle">מבחן חדש</h3>
+      <div class="row">
+        <label>תאריך<input type="date" id="eDate"></label>
+        <label>כיתה<select id="eClass"></select></label>
+        <label>מקצוע<input id="eSubject" list="subjectsList"></label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label>נושא<input id="eTopic"></label>
+        <label>חומר למבחן<input id="eMaterial"></label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label>קישור לחומרי חזרה (מתיקיית המקצוע בדרייב)<input id="eReview" placeholder="https://drive.google.com/..."></label>
+      </div>
+      <div id="examWarn"></div>
+      <div class="bar">
+        <button class="btn" id="saveExamBtn">שמירה</button>
+        <button class="btn secondary hidden" id="forceExamBtn">לשמור בכל זאת</button>
+        <button class="btn secondary hidden" id="cancelEditBtn">ביטול עריכה</button>
+      </div>
+      <div id="examMsg"></div>
+    </div>
+    <div class="card">
+      <div class="row" style="align-items:flex-end">
+        <label>סינון לפי כיתה<select id="eFilter"><option value="">כל הכיתות</option></select></label>
+      </div>
+      <div style="overflow-x:auto; margin-top:10px">
+        <table><thead><tr><th>תאריך</th><th>כיתה</th><th>מקצוע</th><th>נושא</th><th>מזהה</th><th></th></tr></thead>
+        <tbody id="examRows"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ציונים -->
+  <section id="tab-grades" class="hidden">
+    <div class="card">
+      <label class="muted">מבחן<select id="gExam"></select></label>
+    </div>
+    <div class="card hidden" id="gradeCard">
+      <div class="lesson-title" id="gTitle"></div>
+      <div style="overflow-x:auto; margin-top:10px">
+        <table><thead><tr><th>תלמיד</th><th style="width:90px">ציון</th><th>הערה</th><th>סריקה</th></tr></thead>
+        <tbody id="gradeRows"></tbody></table>
+      </div>
+      <div class="bar"><button class="btn" id="saveGradesBtn">שמירת ציונים</button></div>
+      <div id="gradeMsg"></div>
+    </div>
+  </section>
+
+  <!-- תוכנית שנתית -->
+  <section id="tab-plan" class="hidden">
+    <div class="card">
+      <h3 style="margin-top:0">הוספת שיעורים לתוכנית</h3>
+      <div class="row">
+        <label>כיתה<select id="pClass"></select></label>
+        <label>מקצוע<input id="pSubject" list="subjectsList"></label>
+      </div>
+      <label class="muted" style="display:block; margin-top:8px">שורה לכל שיעור: תאריך, ואחריו הנושא (אפשר להדביק מאקסל)
+        <textarea id="pBulk" placeholder="01/12/2026  שברים פשוטים&#10;03/12/2026  צמצום והרחבה"></textarea>
+      </label>
+      <div class="bar"><button class="btn" id="addPlanBtn">הוספה</button></div>
+      <div id="planMsg"></div>
+    </div>
+    <div class="card">
+      <div style="overflow-x:auto">
+        <table><thead><tr><th>תאריך</th><th>כיתה</th><th>מקצוע</th><th>נושא</th><th></th></tr></thead>
+        <tbody id="planRows"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- דשבורד למנהל -->
+  <section id="tab-dash" class="hidden">
+    <div class="card">
+      <div class="row" style="align-items:flex-end">
+        <label>תאריך<input type="date" id="dDate"></label>
+        <label style="flex:0 0 auto"><button class="btn secondary" id="dRefresh" type="button">רענון</button></label>
+      </div>
+      <div id="dashMsg"></div>
+    </div>
+    <div class="card">
+      <h3 class="sec">נוכחות <span class="muted" id="dDay"></span></h3>
+      <div class="kpis" id="dKpis"></div>
+      <div style="overflow-x:auto; margin-top:12px">
+        <table><thead><tr><th>כיתה</th><th>נוכחות</th><th style="width:30%"></th><th>חיסורים</th><th>איחורים</th><th>חסרו היום</th></tr></thead>
+        <tbody id="dClassRows"></tbody></table>
+      </div>
+    </div>
+    <div class="card">
+      <h3 class="sec">מגמה: ימי הלימוד האחרונים</h3>
+      <div style="overflow-x:auto">
+        <table><thead><tr><th>תאריך</th><th>כל בית הספר</th><th style="width:40%"></th></tr></thead>
+        <tbody id="dTrendRows"></tbody></table>
+      </div>
+    </div>
+    <div class="card">
+      <h3 class="sec">ציונים לפי כיתה</h3>
+      <div style="overflow-x:auto">
+        <table><thead><tr><th>כיתה</th><th>ממוצע</th><th style="width:35%"></th><th>ציונים</th><th>מתחת ל-55</th></tr></thead>
+        <tbody id="dGradeRows"></tbody></table>
+      </div>
+      <div class="row" style="margin-top:14px"><label>פירוט לכיתה<select id="dClass"></select></label></div>
+      <div id="dClassDetail"></div>
+    </div>
+  </section>
+
+  <!-- שעות פרטניות -->
+  <section id="tab-indiv" class="hidden">
+    <div id="indivMsg"></div>
+    <div class="card">
+      <h3 class="sec">ההתקדמות שלי <span class="muted" id="iWeekLbl"></span></h3>
+      <div class="kpis" id="iKpis"></div>
+    </div>
+    <div class="card">
+      <h3 class="sec">רישום שעה פרטנית</h3>
+      <div class="row">
+        <label>תאריך<input type="date" id="iDate"></label>
+        <label>שעת התחלה<input type="time" id="iTime"></label>
+        <label>משך<select id="iMin"><option value="20">20 דקות (חצי שיעור)</option><option value="40" selected>40 דקות (שיעור)</option><option value="80">80 דקות (שני שיעורים)</option><option value="120">120 דקות (שלושה שיעורים)</option></select></label>
+        <label>כיתה<select id="iClass"></select></label>
+      </div>
+      <h4 style="margin:14px 0 6px">תלמידים</h4>
+      <div class="chips" id="iStudents"><span class="muted">בחרו כיתה.</span></div>
+      <div class="row" style="margin-top:10px">
+        <label>נושא<input id="iTopic" maxlength="200" placeholder="למשל: חזרה לקראת המבחן בשברים"></label>
+        <label>הערה (לא חובה)<input id="iNote" maxlength="300"></label>
+      </div>
+      <div class="bar"><button class="btn" id="iSave" type="button">שמירה</button></div>
+      <div id="iMsg"></div>
+    </div>
+    <div class="card">
+      <h3 class="sec">השעות שרשמתי (60 הימים האחרונים)</h3>
+      <div style="overflow-x:auto"><table><thead><tr><th>תאריך</th><th>שעה</th><th>משך</th><th>כיתה</th><th>תלמידים</th><th>נושא</th><th></th></tr></thead>
+      <tbody id="iRows"></tbody></table></div>
+    </div>
+    <div class="card hidden" id="iAdmin">
+      <h3 class="sec">מעקב שעות פרטניות של כל המורים</h3>
+      <div class="row" style="align-items:flex-end">
+        <label>חודש<input type="month" id="iMonth"></label>
+        <label style="flex:0 0 auto"><button class="btn secondary" id="iReportBtn" type="button">הצגה</button></label>
+      </div>
+      <div id="iReport" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <!-- היעדרויות -->
+  <section id="tab-abs" class="hidden">
+    <div id="absMsgTop"></div>
+    <div class="card">
+      <h3 class="sec">דיווח היעדרות</h3>
+      <div class="row">
+        <label id="hKindWrap">על מי<select id="hKind"><option value="מורה">מורה</option><option value="תלמיד">תלמיד/ה</option></select></label>
+        <label id="hTeacherWrap" class="hidden">מורה<select id="hTeacher"></select></label>
+        <label id="hClassWrap" class="hidden">כיתה<select id="hClass"></select></label>
+        <label id="hStudentWrap" class="hidden">תלמיד/ה<select id="hStudent"></select></label>
+      </div>
+      <div class="row">
+        <label>מתאריך<input type="date" id="hFrom"></label>
+        <label>עד תאריך<input type="date" id="hTo"></label>
+        <label>סיבה<select id="hReason"></select></label>
+        <label>פירוט <span id="hNoteHint">(לא חובה)</span><input id="hNote" maxlength="300"></label>
+      </div>
+      <div class="bar"><button class="btn" id="hSave" type="button">שליחת הדיווח</button></div>
+      <div id="hMsg"></div>
+      <div id="hSubs"></div>
+    </div>
+    <div class="card">
+      <h3 class="sec" id="hListTitle">ההיעדרויות שלי</h3>
+      <div class="row"><label style="flex:0 1 200px">הצגה<select id="hFilter"><option value="">הכל</option><option value="מורה">מורים</option><option value="תלמיד">תלמידים</option><option value="חדש">לא טופלו</option></select></label></div>
+      <div style="overflow-x:auto"><table><thead><tr><th>תאריכים</th><th>מי</th><th>כיתה</th><th>סיבה</th><th>דווח ע"י</th><th>סטטוס</th><th></th></tr></thead>
+      <tbody id="hRows"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- הסעות -->
+  <section id="tab-tr" class="hidden">
+    <div id="trMsgTop"></div>
+    <div class="card hidden" id="trForm">
+      <h3 class="sec" id="trFormTitle">הוספת הסעה</h3>
+      <div class="row">
+        <label>יום<select id="tDay"></select></label>
+        <label>כיוון<select id="tDir"></select></label>
+        <label>קו / יעד<input id="tRoute" maxlength="80" placeholder="למשל: קו 3 – מושב אורה"></label>
+        <label>שעה<input type="time" id="tTime"></label>
+      </div>
+      <div class="row">
+        <label>חברה / נהג<input id="tCompany" maxlength="80"></label>
+        <label>טלפון נהג<input id="tCompanyPhone" maxlength="20" inputmode="tel"></label>
+        <label>אחראי הסעה מהצוות<select id="tStaff"></select></label>
+        <label>טלפון אחראי<input id="tStaffPhone" maxlength="20" inputmode="tel"></label>
+      </div>
+      <div class="row"><label>הערות<input id="tNote" maxlength="300"></label></div>
+      <div class="bar"><button class="btn" id="tSave" type="button">שמירה</button> <button class="btn secondary hidden" id="tCancel" type="button">ביטול עריכה</button></div>
+      <div id="tMsg"></div>
+    </div>
+    <div class="card">
+      <h3 class="sec">הסעות ואחראי הסעות</h3>
+      <p class="muted" id="trNote"></p>
+      <div class="row"><label style="flex:0 1 200px">יום<select id="tFilter"></select></label></div>
+      <div style="overflow-x:auto"><table><thead><tr><th>יום</th><th>כיוון</th><th>שעה</th><th>קו / יעד</th><th>חברה / נהג</th><th>אחראי</th><th>הערות</th><th></th></tr></thead>
+      <tbody id="tRows"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- מילוי מקום -->
+  <section id="tab-sub" class="hidden">
+    <div id="subMsg"></div>
+    <div class="card hidden" id="sFocus" style="border:2px solid var(--brand)"></div>
+    <div class="card hidden" id="sShare"></div>
+    <div class="card">
+      <h3 class="sec">בקשות אליי</h3>
+      <div style="overflow-x:auto"><table><thead><tr><th>תאריך</th><th>שעה</th><th>כיתה</th><th>מקצוע</th><th>במקום</th><th></th></tr></thead>
+      <tbody id="subForMe"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h3 class="sec">בקשה חדשה למילוי מקום</h3>
+      <div class="row">
+        <label>מורה חסר/ה<select id="sAbsent"></select></label>
+        <label>תאריך<input type="date" id="sDate"></label>
+      </div>
+      <div class="bar"><button class="btn secondary" id="sLoad" type="button">הצגת השיעורים</button></div>
+      <div id="sStep2" class="hidden">
+        <h4 style="margin:14px 0 6px">שיעורים שצריך להחליף</h4>
+        <div class="chips" id="sLessons"></div>
+        <div class="row" style="margin-top:10px">
+          <label>שעה<select id="sAddPeriod"></select></label>
+          <label>כיתה<select id="sAddClass"></select></label>
+          <label>מקצוע<input id="sAddSubject" list="subjectsList"></label>
+          <label style="flex:0 0 auto; justify-content:flex-end"><button class="btn secondary" id="sAddLesson" type="button">הוספת שיעור</button></label>
+        </div>
+        <h4 style="margin:14px 0 6px">לפנות למורים <span class="muted">(מסומנים מורים שפנויים בכל השעות שנבחרו)</span></h4>
+        <div class="chips" id="sAsk"></div>
+        <div class="bar"><button class="btn secondary" id="sAskFree" type="button">בחירת כל הפנויים</button></div>
+        <label class="muted" style="display:block; margin-top:10px">הערה (לא חובה)<input id="sNote" maxlength="300"></label>
+        <div class="bar"><button class="btn" id="sSend" type="button">שליחת הבקשה</button></div>
+      </div>
+      <div id="sMsg"></div>
+    </div>
+    <div class="card">
+      <h3 class="sec" id="subAllTitle">הבקשות שלי</h3>
+      <div style="overflow-x:auto"><table><thead><tr><th>תאריך</th><th>שעה</th><th>כיתה</th><th>מורה חסר</th><th>סטטוס</th><th>ממלא מקום</th><th></th></tr></thead>
+      <tbody id="subAll"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h3 class="sec">דוח לתשלום</h3>
+      <div class="row" style="align-items:flex-end">
+        <label>חודש<input type="month" id="sMonth"></label>
+        <label style="flex:0 0 auto"><button class="btn secondary" id="sReportBtn" type="button">הצגה</button></label>
+      </div>
+      <div id="sReport" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <!-- שיחרורים -->
+  <section id="tab-rel" class="hidden">
+    <div class="card">
+      <div class="row">
+        <label>כיתה<select id="rClass"></select></label>
+      </div>
+      <div id="relMsg"></div>
+      <div style="overflow-x:auto">
+        <table><thead><tr><th>תאריך</th><th>כיתה</th><th>תלמיד</th><th>הורה</th><th>סיבה</th><th>נשלח</th></tr></thead>
+        <tbody id="relRows"></tbody></table>
+      </div>
+    </div>
+  </section>
+</main>
+<datalist id="subjectsList"></datalist>
+
+<script>
+/* =================== מפת הקוד של מערכת הצוות ===================
+ * הדף רץ בפרויקט C. כל פעולה מול הנתונים עוברת דרך call('api_xxx', ...) -> callStaffApi בפרויקט C
+ * -> doPost בפרויקט A (מאמת זהות ובודק את ALLOWED_API_). כל ההרשאות נבדקות בשרת (A), לא כאן.
+ * S = מצב הדף (נתוני הטעינה הראשונית ונתוני כל לשונית). $ = getElementById. esc = הגנה מ-HTML בטקסט.
+ * כל לשונית: <section id="tab-NAME"> + כפתור nav עם data-tab="NAME" + שורה ב-showTab שטוענת אותה.
+ * הוספת לשונית חדשה: 1) section + כפתור 2) להוסיף את השם לרשימה ב-showTab 3) פונקציות api_ חדשות ב-A
+ * ולהוסיף אותן ל-ALLOWED_API_ ב-Api.gs 4) לפרוס גרסה חדשה של A ושל C.
+ * הסדר כאן: ניווט, הסעות, היעדרויות, מילוי מקום, שעות פרטניות, דשבורד, שיחרורים, טעינה ראשונית,
+ * נוכחות, מבחנים, ציונים, תוכנית שנתית.
+ */
+var S = { init:null, lesson:null, students:[], exams:[], editingExamId:'' };
+var $ = function (id) { return document.getElementById(id); };
+
+function call(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return new Promise(function (resolve, reject) {
+    var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) { reject(e); });
+    // בפרויקט C כל הקריאות עוברות דרך callStaffApi; בפריסה ישירה בפרויקט A (Workspace) – ישירות
+    if (r.callStaffApi) r.callStaffApi(fn, args); else r[fn].apply(r, args);
+  });
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+  return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function showMsg(id, text, kind) { $(id).innerHTML = text ? '<div class="msg ' + (kind || 'ok') + '">' + esc(text) + '</div>' : ''; }
+function errText(e) { return (e && e.message) ? e.message : String(e); }
+function fmtDate(iso) { if (!iso) return ''; var p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+function fillSelect(el, items, withEmpty) {
+  el.innerHTML = (withEmpty ? '<option value="">' + esc(withEmpty) + '</option>' : '') +
+    items.map(function (i) { var v = typeof i === 'object' ? i.value : i, t = typeof i === 'object' ? i.text : i;
+      return '<option value="' + esc(v) + '">' + esc(t) + '</option>'; }).join('');
+}
+
+/* ---------- ניווט ---------- */
+document.querySelectorAll('nav button').forEach(function (b) {
+  b.addEventListener('click', function () { showTab(b.dataset.tab); });
+});
+function showTab(name) {
+  document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === name); });
+  ['att', 'exams', 'grades', 'plan', 'rel', 'dash', 'sub', 'indiv', 'abs', 'tr'].forEach(function (t) { $('tab-' + t).classList.toggle('hidden', t !== name); });
+  if (name === 'exams' || name === 'grades') loadExams();
+  if (name === 'plan') loadPlan();
+  if (name === 'rel') loadReleases();
+  if (name === 'dash') loadDashboard();
+  if (name === 'sub') loadSubs();
+  if (name === 'indiv') loadIndiv();
+  if (name === 'abs') loadAbs();
+  if (name === 'tr') loadTr();
+}
+
+/* ---------- הסעות (כולם רואים, רק מנהל עורך) ---------- */
+S.tr = null; S.trEdit = '';
+function telLink(p) { return p ? '<a href="tel:' + esc(String(p).replace(/[^0-9+]/g, '')) + '" dir="ltr">' + esc(p) + '</a>' : ''; }
+function loadTr(quiet) {
+  if (!quiet) showMsg('trMsgTop', 'טוען…', 'warn');
+  return call('api_trInit').then(function (d) {
+    var first = !S.tr; S.tr = d; showMsg('trMsgTop', '');
+    if (first) {
+      fillSelect($('tFilter'), ['היום'].concat(d.days.slice(1)), 'כל הימים');
+      $('trForm').classList.toggle('hidden', !d.canEdit);
+      $('trNote').textContent = d.canEdit ? 'רק מנהלי מערכת יכולים להוסיף ולערוך.' : 'הטבלה לצפייה בלבד. שינויים עושה המנהל.';
+      if (d.canEdit) {
+        fillSelect($('tDay'), d.days); fillSelect($('tDir'), d.dirs);
+        fillSelect($('tStaff'), d.teachers.map(function (t) { return { value: t.email, text: t.name }; }), 'ללא');
+      }
+    }
+    drawTr();
+  }).catch(function (e) { if (!quiet) showMsg('trMsgTop', errText(e), 'err'); });
+}
+function drawTr() {
+  var d = S.tr, f = $('tFilter').value;
+  if (f === 'היום') f = (S.init && S.init.dayName) || '';
+  var rows = d.rows.filter(function (r) { return !f || r.day === f || r.day === 'כל יום'; });
+  $('tRows').innerHTML = rows.length ? rows.map(function (r) {
+    var acts = d.canEdit ? '<button class="btn secondary" type="button" data-tedit="' + esc(r.id) + '">עריכה</button> <button class="btn secondary" type="button" data-tdel="' + esc(r.id) + '">מחיקה</button>' : '';
+    return '<tr' + (r.mine ? ' style="background:var(--okbg)"' : '') + '><td>' + esc(r.day) + '</td><td>' + esc(r.dir) + '</td><td dir="ltr" style="text-align:right">' + esc(r.time) +
+      '</td><td><b>' + esc(r.route) + '</b></td><td>' + esc(r.company) + (r.companyPhone ? '<div>' + telLink(r.companyPhone) + '</div>' : '') +
+      '</td><td>' + esc(r.staff || '—') + (r.mine ? ' <span class="muted">(את/ה)</span>' : '') + (r.staffPhone ? '<div>' + telLink(r.staffPhone) + '</div>' : '') +
+      '</td><td class="muted">' + esc(r.note) + '</td><td style="white-space:nowrap">' + acts + '</td></tr>';
+  }).join('') : '<tr><td colspan="8" class="muted">' + (d.rows.length ? 'אין הסעות ביום הזה.' : 'עוד לא הוזנו הסעות.') + '</td></tr>';
+}
+function trResetForm() {
+  S.trEdit = ''; $('trFormTitle').textContent = 'הוספת הסעה'; $('tCancel').classList.add('hidden');
+  ['tRoute', 'tTime', 'tCompany', 'tCompanyPhone', 'tStaffPhone', 'tNote'].forEach(function (id) { $(id).value = ''; });
+  $('tStaff').value = '';
+}
+$('tFilter').addEventListener('change', drawTr);
+$('tCancel').addEventListener('click', trResetForm);
+$('tSave').addEventListener('click', function () {
+  $('tSave').disabled = true; showMsg('tMsg', 'שומר…', 'warn');
+  call('api_trSave', { id: S.trEdit, day: $('tDay').value, dir: $('tDir').value, route: $('tRoute').value, time: $('tTime').value,
+    company: $('tCompany').value, companyPhone: $('tCompanyPhone').value, staffEmail: $('tStaff').value, staffPhone: $('tStaffPhone').value, note: $('tNote').value })
+    .then(function () { $('tSave').disabled = false; showMsg('tMsg', 'נשמר', 'ok'); trResetForm(); loadTr(true); })
+    .catch(function (e) { $('tSave').disabled = false; showMsg('tMsg', errText(e), 'err'); });
+});
+$('tab-tr').addEventListener('click', function (ev) {
+  var b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.tedit) {
+    var r = S.tr.rows.filter(function (x) { return x.id === b.dataset.tedit; })[0]; if (!r) return;
+    S.trEdit = r.id; $('trFormTitle').textContent = 'עריכת הסעה'; $('tCancel').classList.remove('hidden');
+    $('tDay').value = r.day; $('tDir').value = r.dir; $('tRoute').value = r.route; $('tTime').value = r.time;
+    $('tCompany').value = r.company; $('tCompanyPhone').value = r.companyPhone; $('tStaff').value = r.staffEmail;
+    $('tStaffPhone').value = r.staffPhone; $('tNote').value = r.note;
+    $('trForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else if (b.dataset.tdel) {
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'בטוח? למחוק'; b.classList.add('danger'); return; }
+    b.disabled = true;
+    call('api_trDelete', b.dataset.tdel).then(function () { showMsg('trMsgTop', 'נמחק', 'ok'); loadTr(true); })
+      .catch(function (e) { showMsg('trMsgTop', errText(e), 'err'); b.disabled = false; });
+  }
+});
+
+/* ---------- היעדרויות ---------- */
+S.abs = null;
+function absCanStudents() { var d = S.abs; return d && (d.me.isAdmin || d.homeroom.length); }
+function loadAbs(quiet) {
+  if (!quiet) showMsg('absMsgTop', 'טוען…', 'warn');
+  return call('api_absInit').then(function (d) {
+    var first = !S.abs; S.abs = d; showMsg('absMsgTop', '');
+    if (first) {
+      $('hFrom').value = d.today; $('hTo').value = d.today;
+      $('hKindWrap').classList.toggle('hidden', !absCanStudents());
+      if (d.me.isAdmin) {
+        fillSelect($('hTeacher'), d.teachers.map(function (t) { return { value: t.email, text: t.name }; }));
+        $('hTeacher').value = d.me.email;
+      }
+      fillSelect($('hClass'), d.me.isAdmin ? ((S.init && S.init.classes) || []) : d.homeroom, 'בחרו כיתה');
+      $('hListTitle').textContent = d.me.isAdmin ? 'כל ההיעדרויות (מנהל)' : d.homeroom.length ? 'ההיעדרויות שלי ושל תלמידי הכיתה שלי' : 'ההיעדרויות שלי';
+      absKindChanged();
+    }
+    drawAbs();
+  }).catch(function (e) { if (!quiet) showMsg('absMsgTop', errText(e), 'err'); });
+}
+function absKindChanged() {
+  var k = $('hKind').value, d = S.abs;
+  $('hTeacherWrap').classList.toggle('hidden', !(k === 'מורה' && d.me.isAdmin));
+  $('hClassWrap').classList.toggle('hidden', k !== 'תלמיד');
+  $('hStudentWrap').classList.toggle('hidden', k !== 'תלמיד');
+  fillSelect($('hReason'), d.reasons[k], 'בחרו סיבה');
+  $('hNoteHint').textContent = '(לא חובה)';
+}
+function rangeText(a) { return fmtDate(a.from) + (a.to && a.to !== a.from ? ' – ' + fmtDate(a.to) : ''); }
+function subDayBtns(email, days) {
+  return (days || []).map(function (day) {
+    return '<button class="btn secondary" type="button" data-hsub="' + esc(email) + '|' + esc(day) + '">מילוי מקום ' + fmtDate(day).slice(0, 5) + '</button>';
+  }).join(' ');
+}
+function drawAbs() {
+  var d = S.abs, f = $('hFilter').value;
+  var rows = d.rows.filter(function (a) { return !f || a.kind === f || (f === 'חדש' && a.status !== 'טופל'); });
+  $('hRows').innerHTML = rows.length ? rows.map(function (a) {
+    var acts = '';
+    if (a.subDays && a.subDays.length && (d.me.isAdmin || a.email === d.me.email)) acts += subDayBtns(a.email, a.subDays) + ' ';
+    if (d.me.isAdmin) acts += '<button class="btn secondary" type="button" data-hdone="' + esc(a.id) + '" data-v="' + (a.status === 'טופל' ? '' : '1') + '">' + (a.status === 'טופל' ? 'ביטול "טופל"' : 'טופל') + '</button> ';
+    if (a.canDelete) acts += '<button class="btn secondary" type="button" data-hdel="' + esc(a.id) + '">מחיקה</button>';
+    return '<tr><td style="white-space:nowrap">' + rangeText(a) + '</td><td>' + esc(a.name) + ' <span class="muted">(' + esc(a.kind) + ')</span></td><td>' + esc(a.className || '') +
+      '</td><td>' + esc(a.reason) + (a.note ? '<div class="muted">' + esc(String(a.note).replace(/^'/, '')) + '</div>' : '') + '</td><td>' + esc(a.by) +
+      '<div class="muted">' + esc(a.sent) + '</div></td><td>' + (a.status === 'טופל' ? '<span class="st-tag st-אושר">טופל</span>' : '<span class="st-tag st-פתוח">חדש</span>') +
+      '</td><td>' + acts + '</td></tr>';
+  }).join('') : '<tr><td colspan="7" class="muted">אין היעדרויות מדווחות.</td></tr>';
+}
+function openSubFor(email, day) {
+  showTab('sub');
+  loadSubs(true).then(function () {
+    $('sAbsent').value = email; $('sDate').value = day;
+    $('sLoad').click();
+    $('sAbsent').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+}
+$('hKind').addEventListener('change', absKindChanged);
+$('hReason').addEventListener('change', function () { $('hNoteHint').textContent = $('hReason').value === 'אחר' ? '(חובה)' : '(לא חובה)'; });
+$('hFrom').addEventListener('change', function () { if ($('hTo').value < $('hFrom').value) $('hTo').value = $('hFrom').value; });
+$('hFilter').addEventListener('change', drawAbs);
+$('hClass').addEventListener('change', function () {
+  var c = $('hClass').value;
+  if (!c) { fillSelect($('hStudent'), []); return; }
+  call('api_indivStudents', c).then(function (list) {
+    fillSelect($('hStudent'), list.map(function (x) { return { value: x.id, text: x.name }; }), 'בחרו תלמיד/ה');
+  }).catch(function (e) { showMsg('hMsg', errText(e), 'err'); });
+});
+$('hSave').addEventListener('click', function () {
+  var k = $('hKind').value;
+  $('hSave').disabled = true; showMsg('hMsg', 'שומר…', 'warn'); $('hSubs').innerHTML = '';
+  call('api_absSave', { kind: k, teacherEmail: S.abs.me.isAdmin ? $('hTeacher').value : '', className: $('hClass').value, studentId: $('hStudent').value,
+    from: $('hFrom').value, to: $('hTo').value, reason: $('hReason').value, note: $('hNote').value })
+    .then(function (r) {
+      $('hSave').disabled = false; $('hNote').value = '';
+      showMsg('hMsg', 'הדיווח נשמר.', 'ok');
+      if (r.subDays && r.subDays.length) $('hSubs').innerHTML = '<p class="muted" style="margin:10px 0 6px">לפתוח בקשה למילוי מקום? בחרו יום:</p>' + subDayBtns(r.email, r.subDays);
+      loadAbs(true);
+    }).catch(function (e) { $('hSave').disabled = false; showMsg('hMsg', errText(e), 'err'); });
+});
+$('tab-abs').addEventListener('click', function (ev) {
+  var b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.hsub) { var p = b.dataset.hsub.split('|'); openSubFor(p[0], p[1]); }
+  else if (b.dataset.hdone !== undefined) {
+    b.disabled = true;
+    call('api_absHandle', b.dataset.hdone, !!b.dataset.v).then(function () { loadAbs(true); })
+      .catch(function (e) { showMsg('absMsgTop', errText(e), 'err'); b.disabled = false; });
+  } else if (b.dataset.hdel) {
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'בטוח? למחוק'; b.classList.add('danger'); return; }
+    b.disabled = true;
+    call('api_absDelete', b.dataset.hdel).then(function () { showMsg('absMsgTop', 'נמחק', 'ok'); loadAbs(true); })
+      .catch(function (e) { showMsg('absMsgTop', errText(e), 'err'); b.disabled = false; });
+  }
+});
+
+/* ---------- מילוי מקום ---------- */
+S.sub = null; S.sLessons = []; S.sBusy = {};
+function subBadge(n) { $('subTabBtn').innerHTML = 'מילוי מקום' + (n ? ' <span class="badge">' + n + '</span>' : ''); }
+function loadSubs(quiet) {
+  if (!quiet) showMsg('subMsg', 'טוען…', 'warn');
+  return call('api_subInit').then(function (d) {
+    S.sub = d; showMsg('subMsg', '');
+    var open = d.requests.filter(function (r) { return r.askedMe && r.status === 'פתוח' && r.date >= d.today; });
+    subBadge(open.length);
+    if (!$('sAbsent').options.length) {
+      fillSelect($('sAbsent'), d.teachers.map(function (t) { return { value: t.email, text: t.name }; }));
+      $('sAbsent').value = d.me.email;
+      fillSelect($('sAddPeriod'), d.periods.map(function (p) { return { value: p.period, text: 'שעה ' + p.period }; }));
+      fillSelect($('sAddClass'), (S.init && S.init.classes) || []);
+    }
+    drawSubs();
+  }).catch(function (e) { if (!quiet) showMsg('subMsg', errText(e), 'err'); });
+}
+function stTag(s) { return '<span class="st-tag st-' + esc(s) + '">' + esc(s === 'נלקח' ? 'ממתין לאישור מנהל' : s) + '</span>'; }
+function drawSubs() {
+  var d = S.sub;
+  var forMe = d.requests.filter(function (r) { return (r.askedMe || r.mine) && r.date >= d.today && r.status !== 'בוטל'; });
+  $('subForMe').innerHTML = forMe.length ? forMe.map(function (r) {
+    var act = r.status === 'פתוח' ? '<button class="btn" data-acc="' + esc(r.id) + '">אני מחליף/ה</button>'
+      : r.mine ? stTag(r.status) : '<span class="muted">נלקח ע"י ' + esc(r.taker) + '</span>';
+    return '<tr><td>' + fmtDate(r.date) + '</td><td>' + esc(r.period) + '</td><td>' + esc(r.className) + '</td><td>' + esc(r.subject) +
+      '</td><td>' + esc(r.absent) + (r.note ? '<div class="muted">' + esc(r.note) + '</div>' : '') + '</td><td>' + act + '</td></tr>';
+  }).join('') : '<tr><td colspan="6" class="muted">אין בקשות פתוחות אלייך.</td></tr>';
+  drawFocus();
+  $('subAllTitle').textContent = d.me.isAdmin ? 'כל הבקשות (מנהל)' : 'בקשות שפתחתי או שנוגעות אליי';
+  var all = d.requests.filter(function (r) { return d.me.isAdmin || r.openedBy === d.me.email || r.absentEmail === d.me.email; });
+  $('subAll').innerHTML = all.length ? all.map(function (r) {
+    var btns = '';
+    if (d.me.isAdmin && r.status === 'נלקח') btns += '<button class="btn" data-ok="' + esc(r.id) + '">אישור</button> <button class="btn danger" data-no="' + esc(r.id) + '">דחייה</button> ';
+    if (r.canCancel && r.status === 'פתוח') btns += '<button class="btn secondary" data-share="' + esc(r.id) + '">קישור למורה</button> ';
+    if (r.canCancel && ['פתוח', 'נלקח'].indexOf(r.status) >= 0) btns += '<button class="btn secondary" data-cancel="' + esc(r.id) + '">ביטול</button>';
+    return '<tr><td>' + fmtDate(r.date) + '</td><td>' + esc(r.period) + '</td><td>' + esc(r.className) + '</td><td>' + esc(r.absent) +
+      '</td><td>' + stTag(r.status) + '</td><td>' + esc(r.taker || '') + '</td><td style="white-space:nowrap">' + btns + '</td></tr>';
+  }).join('') : '<tr><td colspan="7" class="muted">אין בקשות.</td></tr>';
+}
+function subAction(fn, id, args) {
+  showMsg('subMsg', 'שומר…', 'warn');
+  call.apply(null, [fn, id].concat(args || [])).then(function () { showMsg('subMsg', 'נשמר', 'ok'); return loadSubs(true); })
+    .catch(function (e) { showMsg('subMsg', errText(e), 'err'); loadSubs(true); });
+}
+$('tab-sub').addEventListener('click', function (ev) {
+  var b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.acc) subAction('api_subAccept', b.dataset.acc);
+  else if (b.dataset.ok) subAction('api_subDecide', b.dataset.ok, [true]);
+  else if (b.dataset.no) subAction('api_subDecide', b.dataset.no, [false]);
+  else if (b.dataset.cancel) subAction('api_subCancel', b.dataset.cancel);
+  else if (b.dataset.share) drawShare([b.dataset.share]);
+  else if (b.dataset.copy) copyShare();
+  else if (b.dataset.closeShare) $('sShare').classList.add('hidden');
+  else if (b.dataset.les) { b.classList.toggle('on'); drawAsk(); }
+  else if (b.dataset.ask) b.classList.toggle('on');
+});
+$('sLoad').addEventListener('click', function () {
+  showMsg('sMsg', 'טוען…', 'warn');
+  call('api_subLessons', $('sAbsent').value, $('sDate').value).then(function (r) {
+    showMsg('sMsg', r.lessons.length ? '' : 'אין למורה שיעורים ביום הזה לפי מערכת השעות. אפשר להוסיף שיעור ידנית.', r.lessons.length ? 'ok' : 'warn');
+    S.sLessons = r.lessons.map(function (l) { return { period: l.period, className: l.className, subject: l.subject }; });
+    S.sBusy = r.busy;
+    $('sStep2').classList.remove('hidden');
+    drawLessons();
+  }).catch(function (e) { showMsg('sMsg', errText(e), 'err'); });
+});
+function drawLessons() {
+  $('sLessons').innerHTML = S.sLessons.map(function (l, i) {
+    return '<button type="button" class="chip on" data-les="' + i + '">שעה ' + esc(l.period) + ' · ' + esc(l.className) + (l.subject ? ' · ' + esc(l.subject) : '') + '</button>';
+  }).join('') || '<span class="muted">עוד לא נבחרו שיעורים.</span>';
+  drawAsk();
+}
+function chosenLessons() {
+  return Array.prototype.map.call(document.querySelectorAll('#sLessons .chip.on'), function (b) { return S.sLessons[Number(b.dataset.les)]; });
+}
+function drawAsk() {
+  var keep = {};
+  document.querySelectorAll('#sAsk .chip.on').forEach(function (b) { keep[b.dataset.ask] = 1; });
+  var periods = chosenLessons().map(function (l) { return String(l.period); });
+  var absent = $('sAbsent').value;
+  $('sAsk').innerHTML = S.sub.teachers.filter(function (t) { return t.email !== absent; }).map(function (t) {
+    var busyAt = periods.filter(function (p) { return (S.sBusy[p] || []).indexOf(t.email) >= 0; });
+    return '<button type="button" class="chip' + (busyAt.length ? ' busy' : ' free') + (keep[t.email] ? ' on' : '') + '" data-ask="' + esc(t.email) + '">' +
+      esc(t.name) + ' <small>' + (busyAt.length ? 'מלמד/ת בשעה ' + busyAt.join(', ') : 'פנוי/ה') + '</small></button>';
+  }).join('');
+}
+$('sAskFree').addEventListener('click', function () { document.querySelectorAll('#sAsk .chip.free').forEach(function (b) { b.classList.add('on'); }); });
+$('sAbsent').addEventListener('change', function () { $('sStep2').classList.add('hidden'); });
+$('sDate').addEventListener('change', function () { $('sStep2').classList.add('hidden'); });
+$('sAddLesson').addEventListener('click', function () {
+  if (!$('sAddClass').value) return;
+  S.sLessons.push({ period: $('sAddPeriod').value, className: $('sAddClass').value, subject: $('sAddSubject').value });
+  $('sAddSubject').value = '';
+  drawLessons();
+});
+$('sSend').addEventListener('click', function () {
+  var ask = Array.prototype.map.call(document.querySelectorAll('#sAsk .chip.on'), function (b) { return b.dataset.ask; });
+  $('sSend').disabled = true;
+  call('api_subCreate', { absentEmail: $('sAbsent').value, date: $('sDate').value, lessons: chosenLessons(), ask: ask, note: $('sNote').value })
+    .then(function (r) {
+      $('sSend').disabled = false; $('sStep2').classList.add('hidden'); $('sNote').value = '';
+      showMsg('sMsg', 'הבקשה נשמרה (' + r.created + ' שיעורים). המורים יראו אותה בלשונית "מילוי מקום", ולמעלה מוכן קישור לשליחה.', 'ok');
+      loadSubs(true).then(function () { drawShare(r.ids || []); });
+    }).catch(function (e) { $('sSend').disabled = false; showMsg('sMsg', errText(e), 'err'); });
+});
+$('sReportBtn').addEventListener('click', function () {
+  $('sReport').innerHTML = '<span class="muted">טוען…</span>';
+  call('api_subReport', $('sMonth').value).then(function (r) {
+    $('sReport').innerHTML = r.rows.length ? '<table><thead><tr><th>מורה</th><th>שיעורים שאושרו</th><th>פירוט</th></tr></thead><tbody>' +
+      r.rows.map(function (x) {
+        return '<tr><td>' + esc(x.name) + '</td><td class="num">' + x.count + '</td><td class="muted">' + x.lessons.map(function (l) {
+          return fmtDate(l.date) + ' שעה ' + esc(l.period) + ' ' + esc(l.className) + ' (במקום ' + esc(l.absent) + ')';
+        }).join('<br>') + '</td></tr>';
+      }).join('') + '</tbody></table><p class="muted">סה"כ ' + r.total + ' שיעורים בחודש הזה.</p>'
+      : '<span class="muted">אין החלפות שאושרו בחודש הזה.</span>';
+  }).catch(function (e) { $('sReport').innerHTML = '<div class="msg err">' + esc(errText(e)) + '</div>'; });
+});
+
+/* ---------- קישור למילוי מקום ---------- */
+var HE_DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+S.appUrl = ''; S.focus = [];
+google.script.run.withSuccessHandler(function (u) { S.appUrl = u || ''; }).getAppUrl();
+google.script.url.getLocation(function (loc) {
+  var ids = String((loc.parameter && loc.parameter.sub) || '').split(',').filter(String);
+  if (!ids.length) return;
+  S.focus = ids;
+  showTab('sub');
+});
+function lessonLine(r) {
+  return 'יום ' + HE_DAYS[new Date(r.date + 'T12:00:00').getDay()] + ' ' + fmtDate(r.date) + ', שעה ' + r.period + ', כיתה ' + r.className +
+    (r.subject ? ' (' + r.subject + ')' : '');
+}
+function drawShare(ids) {
+  var list = (S.sub ? S.sub.requests : []).filter(function (r) { return ids.indexOf(r.id) >= 0; });
+  if (!list.length) return;
+  var link = (S.appUrl || '') + '?app=staff&sub=' + encodeURIComponent(ids.join(','));
+  var text = 'שלום, מבקשים ממך מילוי מקום במקום ' + list[0].absent + ':\n' + list.map(function (r) { return '• ' + lessonLine(r); }).join('\n') +
+    '\nלאישור באתר המורים: ' + link;
+  S.shareText = text;
+  var emails = list[0].asked || [];
+  $('sShare').innerHTML = '<h3 class="sec">קישור לשליחה למורים</h3>' +
+    '<textarea id="sShareText" readonly style="min-height:120px">' + esc(text) + '</textarea>' +
+    '<div class="bar">' +
+    '<button class="btn" type="button" data-copy="1">העתקה</button>' +
+    '<a class="btn secondary" style="text-decoration:none" target="_blank" href="https://wa.me/?text=' + encodeURIComponent(text) + '">שליחה בוואטסאפ</a>' +
+    (emails.length ? '<a class="btn secondary" style="text-decoration:none" target="_blank" href="mailto:?bcc=' + encodeURIComponent(emails.join(',')) +
+      '&subject=' + encodeURIComponent('בקשה למילוי מקום') + '&body=' + encodeURIComponent(text) + '">שליחה במייל (' + emails.length + ')</a>' : '') +
+    '<button class="btn secondary" type="button" data-close-share="1">סגירה</button></div>' +
+    '<p class="muted">המורה שלוחץ על הקישור נכנס עם חשבון הגוגל שלו ומאשר. הראשון שמאשר מקבל את השיעור, ואחר כך המנהל מאשר לתשלום.</p>';
+  $('sShare').classList.remove('hidden');
+  $('sShare').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function copyShare() {
+  var ta = $('sShareText'); ta.select();
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  if (navigator.clipboard) navigator.clipboard.writeText(S.shareText).then(function () { showMsg('subMsg', 'הועתק', 'ok'); }, function () {});
+  else if (ok) showMsg('subMsg', 'הועתק', 'ok');
+}
+function drawFocus() {
+  if (!S.focus.length || !S.sub) { $('sFocus').classList.add('hidden'); return; }
+  var list = S.sub.requests.filter(function (r) { return S.focus.indexOf(r.id) >= 0; });
+  var html = '<h3 class="sec">בקשה למילוי מקום</h3>';
+  if (!list.length) html += '<p class="muted">הבקשה לא נמצאה, או שהיא לא נשלחה לחשבון ' + esc(S.sub.me.email) + '. אם קיבלת אותה, ודא/י שנכנסת עם החשבון שרשום בבית הספר.</p>';
+  else html += '<p>במקום <b>' + esc(list[0].absent) + '</b>' + (list[0].note ? ' · ' + esc(list[0].note) : '') + '</p><table><tbody>' + list.map(function (r) {
+    var act = r.status === 'פתוח' && (r.askedMe || S.sub.me.isAdmin) ? '<button class="btn" data-acc="' + esc(r.id) + '">אני מאשר/ת</button>'
+      : r.mine ? stTag(r.status) : r.status === 'פתוח' ? '<span class="muted">לא נשלח אלייך</span>'
+      : '<span class="muted">' + (r.taker ? 'נלקח ע"י ' + esc(r.taker) : esc(r.status)) + '</span>';
+    return '<tr><td>' + esc(lessonLine(r)) + '</td><td style="white-space:nowrap">' + act + '</td></tr>';
+  }).join('') + '</tbody></table>';
+  $('sFocus').innerHTML = html;
+  $('sFocus').classList.remove('hidden');
+}
+
+/* ---------- שעות פרטניות ---------- */
+S.indiv = null; S.iRep = null;
+function loadIndiv(quiet) {
+  if (!quiet) showMsg('indivMsg', 'טוען…', 'warn');
+  return call('api_indivInit').then(function (d) { S.indiv = d; showMsg('indivMsg', ''); drawIndiv(); })
+    .catch(function (e) { showMsg('indivMsg', errText(e), 'err'); });
+}
+function drawIndiv() {
+  var d = S.indiv, s = d.summary, q = s.quota;
+  var pct = q ? Math.round(s.weekHours * 100 / q) : null;
+  $('iWeekLbl').textContent = '· השבוע ' + fmtDate(s.weekStart) + '–' + fmtDate(s.weekEnd);
+  $('iKpis').innerHTML =
+    '<div class="kpi ' + (q ? tone(pct, 100, 50) : '') + '"><b>' + s.weekHours + (q ? ' / ' + q : '') + '</b><span>' +
+      (q ? 'שעות השבוע מתוך המכסה' : 'שעות השבוע (לא הוגדרה מכסה)') + '</span>' + (q ? meter(pct, 100, 50) : '') + '</div>' +
+    '<div class="kpi"><b>' + s.monthHours + '</b><span>שעות החודש</span></div>' +
+    '<div class="kpi"><b>' + d.rows.length + '</b><span>רישומים ב-60 יום</span></div>' +
+    '<p class="muted" style="flex:1 1 100%; margin:4px 0 0">' + (s.source === 'manual' ? 'המכסה שלך נקבעה ידנית בלשונית המורים.'
+      : q ? 'המכסה שלך לפי מערכת השעות: ' + q + ' שעות "פרטני" בשבוע.' : 'אין לך שעות "פרטני" במערכת השעות, ולכן אין מכסה.') +
+      ' כל ' + s.periodMin + ' דקות נספרות כשעה אחת.</p>';
+  $('iRows').innerHTML = d.rows.length ? d.rows.map(function (r) {
+    return '<tr><td>' + fmtDate(r.date) + '</td><td>' + esc(r.time) + '</td><td class="num">' + r.minutes + ' דק\'</td><td>' + esc(r.className) +
+      '</td><td>' + esc(r.students) + '</td><td>' + esc(r.topic) + (r.note ? '<div class="muted">' + esc(r.note) + '</div>' : '') +
+      '</td><td><button class="btn secondary" type="button" data-idel="' + esc(r.id) + '">מחיקה</button></td></tr>';
+  }).join('') : '<tr><td colspan="7" class="muted">עוד לא נרשמו שעות.</td></tr>';
+}
+$('iClass').addEventListener('change', function () {
+  var c = $('iClass').value;
+  if (!c) { $('iStudents').innerHTML = '<span class="muted">בחרו כיתה.</span>'; return; }
+  $('iStudents').innerHTML = '<span class="muted">טוען…</span>';
+  call('api_indivStudents', c).then(function (list) {
+    $('iStudents').innerHTML = list.map(function (s) {
+      return '<button type="button" class="chip" data-sid="' + esc(s.id) + '">' + esc(s.name) + '</button>';
+    }).join('') || '<span class="muted">אין תלמידים בכיתה הזו.</span>';
+  }).catch(function (e) { $('iStudents').innerHTML = '<span class="muted">' + esc(errText(e)) + '</span>'; });
+});
+$('iSave').addEventListener('click', function () {
+  var ids = Array.prototype.map.call(document.querySelectorAll('#iStudents .chip.on'), function (b) { return b.dataset.sid; });
+  $('iSave').disabled = true; showMsg('iMsg', 'שומר…', 'warn');
+  call('api_indivSave', { date: $('iDate').value, time: $('iTime').value, minutes: Number($('iMin').value), className: $('iClass').value,
+    studentIds: ids, topic: $('iTopic').value, note: $('iNote').value })
+    .then(function () {
+      $('iSave').disabled = false; $('iTopic').value = ''; $('iNote').value = '';
+      document.querySelectorAll('#iStudents .chip.on').forEach(function (b) { b.classList.remove('on'); });
+      showMsg('iMsg', 'נשמר', 'ok');
+      loadIndiv(true);
+    }).catch(function (e) { $('iSave').disabled = false; showMsg('iMsg', errText(e), 'err'); });
+});
+$('tab-indiv').addEventListener('click', function (ev) {
+  var b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.sid) b.classList.toggle('on');
+  else if (b.dataset.idel) {
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'בטוח? למחוק'; b.classList.add('danger'); return; }
+    b.disabled = true;
+    call('api_indivDelete', b.dataset.idel).then(function () { showMsg('indivMsg', 'נמחק', 'ok'); loadIndiv(true); })
+      .catch(function (e) { showMsg('indivMsg', errText(e), 'err'); b.disabled = false; });
+  }
+  else if (b.dataset.tch) $('iDet' + b.dataset.tch).classList.toggle('hidden');
+});
+$('iReportBtn').addEventListener('click', loadIndivReport);
+function loadIndivReport() {
+  $('iReport').innerHTML = '<span class="muted">טוען…</span>';
+  call('api_indivReport', $('iMonth').value).then(function (r) {
+    S.iRep = r;
+    $('iReport').innerHTML = '<p class="muted">המכסה השבועית של כל מורה = מספר שעות "פרטני" שלו במערכת השעות ("ידני" = נקבעה בלשונית המורים). כל ' + r.periodMin + ' דקות נספרות כשעה. נדרש בחודש = מכסה שבועית × ' + r.weeks + ' שבועות שהתחילו בחודש הזה עד היום (כולל השבוע הנוכחי).</p>' +
+      '<div style="overflow-x:auto"><table><thead><tr><th>מורה</th><th>מכסה לשבוע</th><th>השבוע</th><th>בחודש</th><th>נדרש בחודש</th><th style="width:22%"></th><th>תלמידים</th><th></th></tr></thead><tbody>' +
+      r.rows.map(function (t, i) {
+        var pct = t.required ? Math.round(t.monthHours * 100 / t.required) : null;
+        var gap = Math.round((t.required - t.monthHours) * 10) / 10;
+        return '<tr><td>' + esc(t.name) + '</td><td class="num">' + t.quota + (t.source === 'manual' ? ' <span class="muted">(ידני)</span>' : '') + '</td><td class="num">' + t.weekHours + '</td><td class="num">' + t.monthHours +
+          '</td><td class="num">' + t.required + '</td><td>' + meter(pct, 100, 70) +
+          (gap > 0 ? '<div class="muted">חסרות ' + gap + ' שעות</div>' : t.required ? '<div class="muted">עומד/ת במכסה</div>' : '') +
+          '</td><td class="num">' + t.students + '</td><td>' + (t.rows.length ? '<button class="btn secondary" type="button" data-tch="' + i + '">פירוט</button>' : '') + '</td></tr>' +
+          '<tr class="hidden" id="iDet' + i + '"><td colspan="8" class="muted">' + t.rows.map(function (x) {
+            return fmtDate(x.date) + (x.time ? ' ' + esc(x.time) : '') + ' · ' + x.minutes + ' דק\' · ' + esc(x.className) + ' · ' + esc(x.students) + ' · ' + esc(x.topic);
+          }).join('<br>') + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }).catch(function (e) { $('iReport').innerHTML = '<div class="msg err">' + esc(errText(e)) + '</div>'; });
+}
+
+/* ---------- דשבורד למנהל ---------- */
+S.dash = null;
+function tone(v, good, mid) { return v == null ? '' : v >= good ? 'good' : v >= mid ? 'mid' : 'low'; }
+function meter(v, good, mid) {
+  if (v == null) return '';
+  var t = tone(v, good, mid);
+  return '<div class="meter"><i class="' + (t === 'good' ? '' : t) + '" style="width:' + Math.max(0, Math.min(100, v)) + '%"></i></div>';
+}
+function pctTxt(v) { return v == null ? '—' : v + '%'; }
+function loadDashboard() {
+  showMsg('dashMsg', 'טוען…', 'warn');
+  call('api_dashboard', $('dDate').value || '').then(function (d) {
+    S.dash = d; showMsg('dashMsg', '');
+    drawDashboard();
+  }).catch(function (e) { showMsg('dashMsg', errText(e), 'err'); });
+}
+function drawDashboard() {
+  var d = S.dash, A = d.attendance;
+  $('dDay').textContent = '· ' + fmtDate(d.date);
+  var missing = A.perClass.filter(function (c) { return !c.recorded; }).length;
+  $('dKpis').innerHTML =
+    '<div class="kpi ' + tone(A.pct, 95, 90) + '"><b>' + pctTxt(A.pct) + '</b><span>נוכחות בכל בית הספר</span></div>' +
+    '<div class="kpi"><b>' + A.absent + '</b><span>חיסורים (שיעורים)</span></div>' +
+    '<div class="kpi"><b>' + A.late + '</b><span>איחורים</span></div>' +
+    '<div class="kpi ' + (missing ? 'mid' : 'good') + '"><b>' + missing + '</b><span>כיתות בלי רישום נוכחות</span></div>';
+  $('dClassRows').innerHTML = A.perClass.map(function (c) {
+    if (!c.recorded) return '<tr><td>' + esc(c.className) + '</td><td colspan="5" class="muted">לא נרשמה נוכחות ביום הזה</td></tr>';
+    return '<tr><td>' + esc(c.className) + '</td><td class="num">' + pctTxt(c.pct) + '</td><td>' + meter(c.pct, 95, 90) + '</td><td class="num">' +
+      c.absent + '</td><td class="num">' + c.late + '</td><td class="muted">' +
+      (c.absentees.length ? c.absentees.map(function (a) { return esc(a.name) + (a.lessons > 1 ? ' (' + a.lessons + ')' : ''); }).join(', ') : '—') + '</td></tr>';
+  }).join('') || '<tr><td colspan="6" class="muted">אין כיתות בלשונית התלמידים.</td></tr>';
+  $('dTrendRows').innerHTML = A.trend.length ? A.trend.slice().reverse().map(function (t) {
+    return '<tr><td>' + fmtDate(t.date) + '</td><td class="num">' + pctTxt(t.pct) + '</td><td>' + meter(t.pct, 95, 90) + '</td></tr>';
+  }).join('') : '<tr><td colspan="3" class="muted">עוד אין רישומי נוכחות.</td></tr>';
+  $('dGradeRows').innerHTML = d.grades.length ? d.grades.map(function (g) {
+    return '<tr><td>' + esc(g.className) + '</td><td class="num">' + (g.avg == null ? '—' : g.avg) + '</td><td>' + meter(g.avg, 80, 65) +
+      '</td><td class="num">' + g.count + '</td><td class="num' + (g.failing ? ' low' : '') + '">' + g.failing + '</td></tr>';
+  }).join('') : '<tr><td colspan="5" class="muted">עוד אין ציונים.</td></tr>';
+  var keep = $('dClass').value;
+  fillSelect($('dClass'), d.grades.map(function (g) { return g.className; }));
+  if (keep && d.grades.some(function (g) { return g.className === keep; })) $('dClass').value = keep;
+  drawClassGrades();
+}
+function drawClassGrades() {
+  var g = S.dash && S.dash.grades.filter(function (x) { return x.className === $('dClass').value; })[0];
+  if (!g) { $('dClassDetail').innerHTML = ''; return; }
+  $('dClassDetail').innerHTML =
+    '<h4 style="margin:14px 0 6px">ממוצע לפי מקצוע</h4><table><thead><tr><th>מקצוע</th><th>ממוצע</th><th style="width:40%"></th><th>ציונים</th></tr></thead><tbody>' +
+    g.subjects.map(function (s) {
+      return '<tr><td>' + esc(s.subject) + '</td><td class="num">' + s.avg + '</td><td>' + meter(s.avg, 80, 65) + '</td><td class="num">' + s.count + '</td></tr>';
+    }).join('') + '</tbody></table>' +
+    '<h4 style="margin:14px 0 6px">מבחנים</h4><div style="overflow-x:auto"><table><thead><tr><th>תאריך</th><th>מקצוע</th><th>נושא</th><th>ממוצע</th><th>נמוך</th><th>גבוה</th><th>נבחנו</th></tr></thead><tbody>' +
+    g.exams.map(function (x) {
+      return '<tr><td>' + fmtDate(x.date) + '</td><td>' + esc(x.subject) + '</td><td>' + esc(x.topic) + '</td><td class="num">' + x.avg +
+        '</td><td class="num' + (x.min < 55 ? ' low' : '') + '">' + x.min + '</td><td class="num">' + x.max + '</td><td class="num">' + x.count + '</td></tr>';
+    }).join('') + '</tbody></table></div>' +
+    '<h4 style="margin:14px 0 6px">תלמידים (מהממוצע הנמוך לגבוה)</h4><table><thead><tr><th>תלמיד</th><th>ממוצע</th><th style="width:40%"></th><th>ציונים</th></tr></thead><tbody>' +
+    g.students.map(function (s) {
+      return '<tr><td>' + esc(s.name) + '</td><td class="num' + (s.avg < 55 ? ' low' : '') + '">' + s.avg + '</td><td>' + meter(s.avg, 80, 65) + '</td><td class="num">' + s.count + '</td></tr>';
+    }).join('') + '</tbody></table>';
+}
+$('dRefresh').addEventListener('click', loadDashboard);
+$('dDate').addEventListener('change', loadDashboard);
+$('dClass').addEventListener('change', drawClassGrades);
+
+/* ---------- שיחרורים ---------- */
+S.releases = [];
+function loadReleases() {
+  $('relRows').innerHTML = '<tr><td colspan="6" class="muted">טוען…</td></tr>';
+  call('api_listReleases').then(function (list) {
+    S.releases = list;
+    var cls = {}; list.forEach(function (r) { cls[r.className] = 1; });
+    var keep = $('rClass').value;
+    fillSelect($('rClass'), Object.keys(cls).sort(), 'כל הכיתות');
+    $('rClass').value = cls[keep] ? keep : '';
+    drawReleases();
+  }).catch(function (e) { showMsg('relMsg', errText(e), 'err'); $('relRows').innerHTML = ''; });
+}
+function drawReleases() {
+  var c = $('rClass').value;
+  var rows = S.releases.filter(function (r) { return !c || r.className === c; });
+  $('relRows').innerHTML = rows.length ? rows.map(function (r) {
+    return '<tr><td>' + fmtDate(r.date) + '</td><td>' + esc(r.className) + '</td><td>' + esc(r.student) + '</td><td>' +
+      esc(r.parent) + '</td><td>' + esc(r.reason) + '</td><td class="muted">' + esc(r.sent) + '</td></tr>';
+  }).join('') : '<tr><td colspan="6" class="muted">אין בקשות שחרור קרובות.</td></tr>';
+}
+$('rClass').addEventListener('change', drawReleases);
+
+/* ---------- טעינה ראשונית ---------- */
+call('api_init').then(function (d) {
+  S.init = d;
+  $('school').textContent = d.schoolName ? d.schoolName + ' – מערכת צוות' : 'מערכת צוות';
+  $('hello').textContent = 'שלום ' + d.me.name + ' · יום ' + d.dayName + ', ' + fmtDate(d.today);
+  ['aClass', 'eClass', 'pClass'].forEach(function (id) { fillSelect($(id), d.classes); });
+  fillSelect($('eFilter'), d.classes, 'כל הכיתות');
+  fillSelect($('aPeriod'), d.periods.map(function (p) { return { value:p.period, text:'שעה ' + p.period + ' (' + p.start + '–' + p.end + ')' }; }));
+  $('subjectsList').innerHTML = d.subjects.map(function (s) { return '<option value="' + esc(s) + '">'; }).join('');
+  $('aDate').value = d.today; $('eDate').value = d.today;
+  if (d.me.isAdmin) { $('dashTabBtn').classList.remove('hidden'); $('dDate').value = d.today; }
+  $('sDate').value = d.today; $('sMonth').value = d.today.slice(0, 7);
+  $('iDate').value = d.today; fillSelect($('iClass'), d.classes, 'בחרו כיתה');
+  if (d.me.isAdmin) { $('iAdmin').classList.remove('hidden'); $('iMonth').value = d.today.slice(0, 7); }
+  loadSubs(true);
+  renderTodayChips();
+  if (d.current) pickLesson(d.current);
+  else $('lessonTitle').textContent = d.lessons.length ? 'אין שיעור כרגע. בחרו שיעור מהיום:' : 'אין לך שיעורים היום לפי מערכת השעות.';
+}).catch(function (e) { showMsg('globalMsg', errText(e), 'err'); $('hello').textContent = ''; });
+
+function renderTodayChips() {
+  var d = S.init;
+  $('todayChips').innerHTML = d.lessons.map(function (l, i) {
+    var on = S.lesson && S.lesson.date === d.today && S.lesson.period === l.period ? ' on' : '';
+    return '<button class="chip' + on + '" data-i="' + i + '">שעה ' + esc(l.period) + ' · ' + esc(l.className) + ' · ' + esc(l.subject) + '</button>';
+  }).join('');
+  $('todayChips').querySelectorAll('.chip').forEach(function (c) {
+    c.addEventListener('click', function () { pickLesson(d.lessons[Number(c.dataset.i)]); });
+  });
+}
+
+function pickLesson(l) {
+  loadLesson({ date: S.init.today, period: l.period, className: l.className, subject: l.subject });
+}
+$('loadLessonBtn').addEventListener('click', function () {
+  loadLesson({ date: $('aDate').value, period: $('aPeriod').value, className: $('aClass').value, subject: $('aSubject').value.trim() });
+});
+
+/* ---------- נוכחות ---------- */
+function loadLesson(req) {
+  if (!req.date || !req.period || !req.className) { showMsg('attMsg', 'יש לבחור תאריך, שעה וכיתה', 'err'); return; }
+  S.lesson = req;
+  $('lessonTitle').textContent = 'שעה ' + req.period + ' · כיתה ' + req.className + (req.subject ? ' · ' + req.subject : '') +
+    (req.date !== S.init.today ? ' · ' + fmtDate(req.date) : '');
+  $('lessonTopicView').textContent = 'טוען…';
+  renderTodayChips();
+  showMsg('attMsg', '');
+  call('api_getLesson', req).then(function (d) {
+    S.students = d.students;
+    $('aTopic').value = d.topic || '';
+    $('lessonTopicView').textContent = d.topic ? fmtDate(req.date) + ' – ' + d.topic : 'לא נמצא נושא בתוכנית השנתית';
+    $('savedNote').classList.toggle('hidden', !d.alreadySaved);
+    $('attCard').classList.remove('hidden');
+    renderStudents();
+    if (d.students.some(function (s) { return s.hasPhoto; })) {
+      call('api_getPhotos', req.className).then(function (photos) {
+        S.students.forEach(function (s) { if (photos[s.id]) s.photo = photos[s.id]; });
+        renderStudents();
+      }).catch(function () {});
+    }
+  }).catch(function (e) { $('lessonTopicView').textContent = ''; showMsg('attMsg', errText(e), 'err'); });
+}
+
+function renderStudents() {
+  var order = S.init.statuses;
+  $('studentList').innerHTML = S.students.map(function (s, i) {
+    var initials = s.name.split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 2);
+    var pic = s.photo ? '<img src="' + s.photo + '" alt="">' : '<div class="ph">' + esc(initials) + '</div>';
+    return '<div class="stu s-' + esc(s.status) + '" data-i="' + i + '">' + pic +
+      '<div class="nm">' + esc(s.name) + '</div>' +
+      '<input class="note" placeholder="הערה" value="' + esc(s.note) + '" data-i="' + i + '">' +
+      '<div class="st">' + esc(s.status) + '</div></div>';
+  }).join('') || '<p class="muted">אין תלמידים בכיתה הזו.</p>';
+  $('studentList').querySelectorAll('.stu').forEach(function (row) {
+    row.addEventListener('click', function (ev) {
+      if (ev.target.classList.contains('note')) return;
+      var s = S.students[Number(row.dataset.i)];
+      s.status = order[(order.indexOf(s.status) + 1) % order.length];
+      renderStudents();
+    });
+  });
+  $('studentList').querySelectorAll('input.note').forEach(function (inp) {
+    inp.addEventListener('input', function () { S.students[Number(inp.dataset.i)].note = inp.value; });
+  });
+  var abs = S.students.filter(function (s) { return s.status === 'חיסור'; }).length;
+  var late = S.students.filter(function (s) { return s.status === 'איחור'; }).length;
+  $('attCounts').textContent = S.students.length + ' תלמידים · ' + abs + ' חיסורים · ' + late + ' איחורים';
+}
+
+$('allPresentBtn').addEventListener('click', function () {
+  S.students.forEach(function (s) { s.status = 'נוכח'; }); renderStudents();
+});
+$('saveAttBtn').addEventListener('click', function () {
+  var btn = $('saveAttBtn'); btn.disabled = true; showMsg('attMsg', 'שומר…', 'warn');
+  var p = { date:S.lesson.date, period:S.lesson.period, className:S.lesson.className, subject:S.lesson.subject,
+    topic:$('aTopic').value.trim(),
+    records:S.students.map(function (s) { return { id:s.id, status:s.status, note:s.note }; }) };
+  call('api_saveAttendance', p).then(function (r) {
+    showMsg('attMsg', r.message, 'ok'); $('savedNote').classList.remove('hidden');
+  }).catch(function (e) { showMsg('attMsg', errText(e), 'err'); })
+    .then(function () { btn.disabled = false; });
+});
+
+/* ---------- מבחנים ---------- */
+function examFromForm() {
+  return { id:S.editingExamId, date:$('eDate').value, className:$('eClass').value, subject:$('eSubject').value.trim(),
+    topic:$('eTopic').value.trim(), material:$('eMaterial').value.trim(), reviewLink:$('eReview').value.trim() };
+}
+function resetExamForm() {
+  S.editingExamId = '';
+  ['eSubject', 'eTopic', 'eMaterial', 'eReview'].forEach(function (id) { $(id).value = ''; });
+  $('examFormTitle').textContent = 'מבחן חדש';
+  $('cancelEditBtn').classList.add('hidden'); $('forceExamBtn').classList.add('hidden');
+  $('examWarn').innerHTML = '';
+}
+$('saveExamBtn').addEventListener('click', function () {
+  var ex = examFromForm();
+  showMsg('examMsg', ''); $('examWarn').innerHTML = '';
+  call('api_checkExam', ex).then(function (warnings) {
+    if (warnings.length) {
+      $('examWarn').innerHTML = '<div class="msg warn"><b>אזהרת עומס:</b><br>' + warnings.map(esc).join('<br>') +
+        '<br>אפשר לבחור תאריך אחר, או לשמור בכל זאת.</div>';
+      $('forceExamBtn').classList.remove('hidden');
+    } else saveExam(ex);
+  }).catch(function (e) { showMsg('examMsg', errText(e), 'err'); });
+});
+$('forceExamBtn').addEventListener('click', function () { saveExam(examFromForm()); });
+$('cancelEditBtn').addEventListener('click', resetExamForm);
+['eDate', 'eClass'].forEach(function (id) { $(id).addEventListener('change', function () {
+  $('forceExamBtn').classList.add('hidden'); $('examWarn').innerHTML = ''; }); });
+
+function saveExam(ex) {
+  call('api_saveExam', ex).then(function (id) {
+    showMsg('examMsg', 'המבחן נשמר (מזהה ' + id + ')', 'ok'); resetExamForm(); loadExams();
+  }).catch(function (e) { showMsg('examMsg', errText(e), 'err'); });
+}
+$('eFilter').addEventListener('change', renderExams);
+
+function loadExams() {
+  return call('api_listExams', '').then(function (list) {
+    S.exams = list; renderExams(); renderExamSelect();
+  }).catch(function (e) { showMsg('examMsg', errText(e), 'err'); });
+}
+function renderExams() {
+  var f = $('eFilter').value;
+  var rows = S.exams.filter(function (e) { return !f || e.className === f; });
+  $('examRows').innerHTML = rows.map(function (e) {
+    var i = S.exams.indexOf(e);
+    return '<tr class="' + (e.warning ? 'conflict' : '') + '"><td>' + fmtDate(e.date) + '</td><td>' + esc(e.className) +
+      '</td><td>' + esc(e.subject) + '</td><td>' + esc(e.topic) +
+      (e.warning ? '<div class="muted" style="color:var(--bad)">⚠ ' + esc(e.warning) + '</div>' : '') +
+      '</td><td class="muted">' + esc(e.id) + '</td><td style="white-space:nowrap">' +
+      (e.canEdit ? '<button class="chip" data-act="edit" data-i="' + i + '">עריכה</button> ' +
+        '<button class="chip" data-act="grades" data-i="' + i + '">ציונים</button> ' +
+        '<button class="chip" data-act="del" data-i="' + i + '">מחיקה</button>' : '') + '</td></tr>';
+  }).join('') || '<tr><td colspan="6" class="muted">אין מבחנים</td></tr>';
+  $('examRows').querySelectorAll('button[data-act]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var e = S.exams[Number(b.dataset.i)];
+      if (b.dataset.act === 'edit') {
+        S.editingExamId = e.id; $('eDate').value = e.date; $('eClass').value = e.className; $('eSubject').value = e.subject;
+        $('eTopic').value = e.topic; $('eMaterial').value = e.material; $('eReview').value = e.reviewLink;
+        $('examFormTitle').textContent = 'עריכת מבחן ' + e.id; $('cancelEditBtn').classList.remove('hidden');
+        window.scrollTo(0, 0);
+      } else if (b.dataset.act === 'grades') {
+        showTab('grades'); $('gExam').value = e.id; loadGradeSheet(e.id);
+      } else if (b.dataset.act === 'del') {
+        if (!confirm('למחוק את המבחן ' + e.subject + ' ב-' + fmtDate(e.date) + '?')) return;
+        call('api_deleteExam', e.id).then(loadExams).catch(function (err) { showMsg('examMsg', errText(err), 'err'); });
+      }
+    });
+  });
+}
+
+/* ---------- ציונים ---------- */
+function renderExamSelect() {
+  var cur = $('gExam').value;
+  var mine = S.exams.filter(function (e) { return e.canEdit; }).slice().reverse();
+  fillSelect($('gExam'), mine.map(function (e) {
+    return { value:e.id, text:fmtDate(e.date) + ' · ' + e.className + ' · ' + e.subject + ' – ' + e.topic };
+  }), 'בחרו מבחן');
+  if (cur) $('gExam').value = cur;
+}
+$('gExam').addEventListener('change', function () { if ($('gExam').value) loadGradeSheet($('gExam').value); });
+
+function loadGradeSheet(id) {
+  showMsg('gradeMsg', '');
+  call('api_gradeSheet', id).then(function (d) {
+    S.gradeSheet = d;
+    $('gTitle').textContent = d.exam.subject + ' – ' + d.exam.topic + ' · כיתה ' + d.exam.className + ' · ' + fmtDate(d.exam.date);
+    $('gradeRows').innerHTML = d.students.map(function (s, i) {
+      return '<tr><td>' + esc(s.name) + '</td><td><input type="number" min="0" max="100" data-g="' + i + '" value="' + esc(s.grade) + '"></td>' +
+        '<td><input data-n="' + i + '" value="' + esc(s.note) + '"></td><td>' +
+        (s.scan ? '<a href="' + esc(s.scan) + '" target="_blank">פתיחה</a>' : '<span class="muted">—</span>') + '</td></tr>';
+    }).join('');
+    $('saveGradesBtn').disabled = !d.canEdit;
+    $('gradeCard').classList.remove('hidden');
+  }).catch(function (e) { showMsg('gradeMsg', errText(e), 'err'); });
+}
+$('saveGradesBtn').addEventListener('click', function () {
+  var d = S.gradeSheet;
+  var rows = d.students.map(function (s, i) {
+    return { id:s.id, grade:document.querySelector('[data-g="' + i + '"]').value, note:document.querySelector('[data-n="' + i + '"]').value };
+  });
+  $('saveGradesBtn').disabled = true;
+  call('api_saveGrades', d.exam.id, rows).then(function (r) { showMsg('gradeMsg', r.message, 'ok'); })
+    .catch(function (e) { showMsg('gradeMsg', errText(e), 'err'); })
+    .then(function () { $('saveGradesBtn').disabled = false; });
+});
+
+/* ---------- תוכנית שנתית ---------- */
+function parseUserDate(s) {
+  s = s.trim();
+  var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+  if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+  m = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/.exec(s);
+  if (m) { var y = m[3].length === 2 ? '20' + m[3] : m[3]; return y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); }
+  return '';
+}
+$('addPlanBtn').addEventListener('click', function () {
+  var lines = $('pBulk').value.split('\n').map(function (l) { return l.trim(); }).filter(String);
+  var rows = [], bad = [];
+  lines.forEach(function (l) {
+    var m = /^(\S+)[\s,;\t]+(.+)$/.exec(l);
+    var date = m ? parseUserDate(m[1]) : '';
+    if (!date) bad.push(l); else rows.push({ date:date, topic:m[2].trim(), className:$('pClass').value, subject:$('pSubject').value.trim() });
+  });
+  if (bad.length) { showMsg('planMsg', 'לא הבנתי את התאריך בשורות: ' + bad.join(' | '), 'err'); return; }
+  if (!rows.length) { showMsg('planMsg', 'אין שורות להוספה', 'err'); return; }
+  call('api_addPlan', rows).then(function (n) {
+    showMsg('planMsg', 'נוספו ' + n + ' שיעורים', 'ok'); $('pBulk').value = ''; loadPlan();
+  }).catch(function (e) { showMsg('planMsg', errText(e), 'err'); });
+});
+function loadPlan() {
+  call('api_listPlan').then(function (list) {
+    S.plan = list;
+    $('planRows').innerHTML = list.map(function (p, i) {
+      return '<tr><td>' + fmtDate(p.date) + '</td><td>' + esc(p.className) + '</td><td>' + esc(p.subject) + '</td><td>' + esc(p.topic) +
+        '</td><td><button class="chip" data-i="' + i + '">מחיקה</button></td></tr>';
+    }).join('') || '<tr><td colspan="5" class="muted">עוד אין שיעורים בתוכנית</td></tr>';
+    $('planRows').querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        call('api_deletePlan', S.plan[Number(b.dataset.i)]).then(loadPlan)
+          .catch(function (e) { showMsg('planMsg', errText(e), 'err'); });
+      });
+    });
+  }).catch(function (e) { showMsg('planMsg', errText(e), 'err'); });
+}
+</script>
+</body>
+</html>

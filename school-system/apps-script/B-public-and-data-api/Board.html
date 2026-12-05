@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<base target="_blank">
+<style>
+  :root { --ink:#1d2433; --muted:#6b7385; --line:#e2e6ee; --brand:#2457c5; --soft:#eef3fc; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:12px; font-family:"Assistant","Segoe UI",Arial,sans-serif; color:var(--ink); background:#fff; font-size:16px; }
+  .top { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  select { font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:8px; }
+  h2 { margin:0; font-size:20px; flex:1; }
+  .exam { border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px; display:flex; gap:12px; }
+  .date { background:var(--soft); color:var(--brand); border-radius:10px; min-width:70px; text-align:center; padding:6px; font-weight:700; }
+  .date .d { font-size:24px; line-height:1.1; }
+  .date .w { font-size:12px; font-weight:600; }
+  .body { flex:1; }
+  .subj { font-weight:700; }
+  .muted { color:var(--muted); font-size:14px; }
+  .tag { display:inline-block; background:#f1f3f7; border-radius:999px; padding:1px 10px; font-size:13px; margin-inline-start:6px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { border:1px solid var(--line); padding:6px; text-align:center; vertical-align:top; }
+  th { background:var(--soft); }
+  td.break { background:#fafafa; color:var(--muted); font-size:12px; }
+  .wrap { overflow-x:auto; }
+  a { color:var(--brand); }
+  a.daily { display:inline-block; background:var(--brand); color:#fff; text-decoration:none; font-weight:600; border-radius:8px; padding:6px 14px; margin-bottom:10px; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h2 id="title"></h2>
+  <select id="cls"></select>
+</div>
+<div id="out"></div>
+
+<script>
+var PAGE = <?!= page ?>;
+var DATA = <?!= data ?>;
+var CLS = <?!= className ?>;
+var SUBJ = <?!= subject ?>;
+var BASE = <?!= base ?>;
+var DAYS = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+var $ = function (id) { return document.getElementById(id); };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+  return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function safeUrl(u) { return /^https:\/\//.test(u || '') ? u : ''; }
+
+function setupSelect() {
+  var classes = DATA.classes || [];
+  if (PAGE === 'bells' || !classes.length) { $('cls').style.display = 'none'; return; }
+  var opts = (PAGE === 'exams' ? '<option value="">כל הכיתות</option>' : '<option value="">בחרו כיתה</option>') +
+    classes.map(function (c) { return '<option' + (c === CLS ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('');
+  $('cls').innerHTML = opts;
+  $('cls').onchange = function () {
+    CLS = $('cls').value;
+    if (PAGE === 'exams') { render(); return; }
+    $('out').innerHTML = '<p class="muted">טוען…</p>';
+    google.script.run.withSuccessHandler(function (d) { DATA = d; render(); }).getBoard(PAGE, CLS);
+  };
+}
+
+function render() {
+  if (PAGE === 'timetable') return renderTimetable();
+  if (PAGE === 'bells') return renderBells();
+  renderExams();
+}
+
+function renderExams() {
+  $('title').textContent = 'לוח מבחנים' + (SUBJ ? ' – ' + SUBJ : '') + (CLS ? ' – כיתה ' + CLS : '');
+  var list = DATA.exams.filter(function (x) { return (!CLS || x.className === CLS) && (!SUBJ || x.subject === SUBJ); });
+  $('out').innerHTML = list.map(function (x) {
+    var p = x.date.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]);
+    var link = safeUrl(x.reviewLink);
+    return '<div class="exam"><div class="date"><div class="w">יום ' + DAYS[d.getDay()] + '</div><div class="d">' +
+      (+p[2]) + '.' + (+p[1]) + '</div></div><div class="body"><div><span class="subj">' + esc(x.subject) +
+      '</span><span class="tag">' + esc(x.className) + '</span></div><div>' + esc(x.topic) + '</div>' +
+      (x.material ? '<div class="muted">חומר למבחן: ' + esc(x.material) + '</div>' : '') +
+      (link ? '<div><a href="' + esc(link) + '">חומרי חזרה</a></div>' : '') + '</div></div>';
+  }).join('') || '<p class="muted">אין מבחנים קרובים.</p>';
+}
+
+function renderTimetable() {
+  $('title').textContent = 'מערכת שעות' + (CLS ? ' – כיתה ' + CLS : '');
+  var daily = '<a class="daily" href="' + esc(BASE + '?page=today' + (CLS ? '&class=' + encodeURIComponent(CLS) : '')) + '">מערכת יומית – מי מלמד היום, כולל החלפות</a>';
+  if (!CLS) { $('out').innerHTML = daily + '<p class="muted">בחרו כיתה.</p>'; return; }
+  var head = '<tr><th>שעה</th>' + DATA.days.map(function (d) { return '<th>' + esc(d) + '</th>'; }).join('') + '</tr>';
+  var rows = DATA.bells.map(function (b) {
+    if (b.type === 'הפסקה') return '<tr><td class="break" colspan="' + (DATA.days.length + 1) + '">הפסקה ' + esc(b.start) + '–' + esc(b.end) + '</td></tr>';
+    return '<tr><th>' + esc(b.period) + '<div class="muted">' + esc(b.start) + '–' + esc(b.end) + '</div></th>' +
+      DATA.days.map(function (d) {
+        var c = DATA.cells[d + '|' + b.period] || [];
+        return '<td>' + c.map(function (x) { return '<div><b>' + esc(x.subject) + '</b><div class="muted">' + esc(x.teacher) + '</div></div>'; }).join('') + '</td>';
+      }).join('') + '</tr>';
+  }).join('');
+  $('out').innerHTML = daily + '<div class="wrap"><table>' + head + rows + '</table></div>';
+}
+
+function renderBells() {
+  $('title').textContent = 'מערכת צלצולים';
+  $('out').innerHTML = '<div class="wrap"><table><tr><th>שעה</th><th>התחלה</th><th>סיום</th></tr>' +
+    DATA.bells.map(function (b) {
+      return b.type === 'הפסקה'
+        ? '<tr><td class="break">הפסקה</td><td class="break">' + esc(b.start) + '</td><td class="break">' + esc(b.end) + '</td></tr>'
+        : '<tr><td><b>' + esc(b.period) + '</b></td><td>' + esc(b.start) + '</td><td>' + esc(b.end) + '</td></tr>';
+    }).join('') + '</table></div>';
+}
+
+setupSelect();
+render();
+</script>
+</body>
+</html>

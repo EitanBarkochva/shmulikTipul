@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root { --bg:#f5f7fb; --card:#fff; --ink:#1d2433; --muted:#6b7385; --line:#e2e6ee;
+          --brand:#2457c5; --ok:#1f8a4c; --okbg:#e3f5ea; --bad:#c62828; --badbg:#fde2e1;
+          --late:#a86200; --latebg:#fff1d6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: "Assistant", "Segoe UI", Arial, sans-serif; background:var(--bg); color:var(--ink); font-size:16px; }
+  header { background:var(--brand); color:#fff; padding:12px 16px; }
+  header h1 { margin:0; font-size:19px; }
+  header .sub { opacity:.85; font-size:14px; margin-top:2px; }
+  nav { display:flex; gap:4px; padding:8px 12px 0; background:var(--brand); overflow-x:auto; }
+  nav button { background:transparent; color:#dbe5fb; border:0; padding:10px 14px; font-size:15px; border-radius:8px 8px 0 0; cursor:pointer; white-space:nowrap; font-family:inherit; }
+  nav button.active { background:var(--bg); color:var(--brand); font-weight:700; }
+  main { max-width:820px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; }
+  .row > label { flex:1 1 140px; display:flex; flex-direction:column; font-size:13px; color:var(--muted); gap:4px; }
+  input, select, textarea { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); width:100%; }
+  textarea { min-height:110px; }
+  button.btn { font:inherit; border:0; border-radius:8px; padding:10px 16px; cursor:pointer; background:var(--brand); color:#fff; font-weight:600; }
+  button.btn.secondary { background:#e8eefb; color:var(--brand); }
+  button.btn.danger { background:var(--badbg); color:var(--bad); }
+  button.btn:disabled { opacity:.5; cursor:default; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 12px; cursor:pointer; font:inherit; font-size:14px; }
+  .chip.on { border-color:var(--brand); background:#e8eefb; color:var(--brand); font-weight:600; }
+  .lesson-title { font-size:18px; font-weight:700; }
+  .topic { color:var(--muted); margin-top:4px; }
+  .students { display:flex; flex-direction:column; gap:6px; }
+  .stu { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:#fff; cursor:pointer; user-select:none; }
+  .stu img, .stu .ph { width:40px; height:40px; border-radius:50%; object-fit:cover; background:#e9edf4; flex:none; display:flex; align-items:center; justify-content:center; color:var(--muted); font-weight:700; }
+  .stu .nm { flex:1; font-weight:600; }
+  .stu .st { min-width:62px; text-align:center; border-radius:999px; padding:4px 10px; font-size:14px; font-weight:700; }
+  .stu.s-נוכח .st { background:var(--okbg); color:var(--ok); }
+  .stu.s-חיסור { border-color:#f3b7b3; } .stu.s-חיסור .st { background:var(--badbg); color:var(--bad); }
+  .stu.s-איחור { border-color:#f2d39a; } .stu.s-איחור .st { background:var(--latebg); color:var(--late); }
+  .stu input.note { width:140px; padding:4px 8px; font-size:13px; }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:12px; }
+  .msg { padding:10px 12px; border-radius:8px; margin:10px 0; }
+  .msg.ok { background:var(--okbg); color:var(--ok); } .msg.err { background:var(--badbg); color:var(--bad); }
+  .msg.warn { background:var(--latebg); color:var(--late); }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:right; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:13px; }
+  tr.conflict td { background:#fff6f5; }
+  .muted { color:var(--muted); font-size:14px; }
+  .hidden { display:none !important; }
+  td input { padding:5px 8px; }
+  @media (max-width:560px) { .stu input.note { width:90px; } main { padding:12px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="school">מערכת צוות</h1>
+  <div class="sub" id="hello">טוען…</div>
+</header>
+<nav>
+  <button data-tab="att" class="active">נוכחות</button>
+  <button data-tab="exams">מבחנים</button>
+  <button data-tab="grades">ציונים</button>
+  <button data-tab="plan">תוכנית שנתית</button>
+</nav>
+<main>
+  <div id="globalMsg"></div>
+
+  <!-- נוכחות -->
+  <section id="tab-att">
+    <div class="card">
+      <div class="lesson-title" id="lessonTitle">…</div>
+      <div class="topic" id="lessonTopicView"></div>
+      <div class="chips" id="todayChips" style="margin-top:10px"></div>
+      <details style="margin-top:10px">
+        <summary class="muted">שיעור אחר / מילוי מקום</summary>
+        <div class="row" style="margin-top:10px">
+          <label>תאריך<input type="date" id="aDate"></label>
+          <label>שעה<select id="aPeriod"></select></label>
+          <label>כיתה<select id="aClass"></select></label>
+          <label>מקצוע<input id="aSubject" list="subjectsList"></label>
+        </div>
+        <div class="bar"><button class="btn secondary" id="loadLessonBtn">טעינת השיעור</button></div>
+      </details>
+    </div>
+    <div class="card hidden" id="attCard">
+      <label class="muted">נושא השיעור<input id="aTopic"></label>
+      <p class="muted">לחיצה על תלמיד מחליפה סטטוס: נוכח ← חיסור ← איחור</p>
+      <div id="savedNote" class="msg warn hidden">הנוכחות לשיעור הזה כבר נשמרה. שמירה נוספת תעדכן אותה.</div>
+      <div class="students" id="studentList"></div>
+      <div class="bar">
+        <button class="btn" id="saveAttBtn">שמירת נוכחות</button>
+        <button class="btn secondary" id="allPresentBtn">כולם נוכחים</button>
+        <span class="muted" id="attCounts"></span>
+      </div>
+      <div id="attMsg"></div>
+    </div>
+  </section>
+
+  <!-- מבחנים -->
+  <section id="tab-exams" class="hidden">
+    <div class="card">
+      <h3 style="margin-top:0" id="examFormTitle">מבחן חדש</h3>
+      <div class="row">
+        <label>תאריך<input type="date" id="eDate"></label>
+        <label>כיתה<select id="eClass"></select></label>
+        <label>מקצוע<input id="eSubject" list="subjectsList"></label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label>נושא<input id="eTopic"></label>
+        <label>חומר למבחן<input id="eMaterial"></label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label>קישור לחומרי חזרה (מתיקיית המקצוע בדרייב)<input id="eReview" placeholder="https://drive.google.com/..."></label>
+      </div>
+      <div id="examWarn"></div>
+      <div class="bar">
+        <button class="btn" id="saveExamBtn">שמירה</button>
+        <button class="btn secondary hidden" id="forceExamBtn">לשמור בכל זאת</button>
+        <button class="btn secondary hidden" id="cancelEditBtn">ביטול עריכה</button>
+      </div>
+      <div id="examMsg"></div>
+    </div>
+    <div class="card">
+      <div class="row" style="align-items:flex-end">
+        <label>סינון לפי כיתה<select id="eFilter"><option value="">כל הכיתות</option></select></label>
+      </div>
+      <div style="overflow-x:auto; margin-top:10px">
+        <table><thead><tr><th>תאריך</th><th>כיתה</th><th>מקצוע</th><th>נושא</th><th>מזהה</th><th></th></tr></thead>
+        <tbody id="examRows"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ציונים -->
+  <section id="tab-grades" class="hidden">
+    <div class="card">
+      <label class="muted">מבחן<select id="gExam"></select></label>
+    </div>
+    <div class="card hidden" id="gradeCard">
+      <div class="lesson-title" id="gTitle"></div>
+      <div style="overflow-x:auto; margin-top:10px">
+        <table><thead><tr><th>תלמיד</th><th style="width:90px">ציון</th><th>הערה</th><th>סריקה</th></tr></thead>
+        <tbody id="gradeRows"></tbody></table>
+      </div>
+      <div class="bar"><button class="btn" id="saveGradesBtn">שמירת ציונים</button></div>
+      <div id="gradeMsg"></div>
+    </div>
+  </section>
+
+  <!-- תוכנית שנתית -->
+  <section id="tab-plan" class="hidden">
+    <div class="card">
+      <h3 style="margin-top:0">הוספת שיעורים לתוכנית</h3>
+      <div class="row">
+        <label>כיתה<select id="pClass"></select></label>
+        <label>מקצוע<input id="pSubject" list="subjectsList"></label>
+      </div>
+      <label class="muted" style="display:block; margin-top:8px">שורה לכל שיעור: תאריך, ואחריו הנושא (אפשר להדביק מאקסל)
+        <textarea id="pBulk" placeholder="01/12/2026  שברים פשוטים&#10;03/12/2026  צמצום והרחבה"></textarea>
+      </label>
+      <div class="bar"><button class="btn" id="addPlanBtn">הוספה</button></div>
+      <div id="planMsg"></div>
+    </div>
+    <div class="card">
+      <div style="overflow-x:auto">
+        <table><thead><tr><th>תאריך</th><th>כיתה</th><th>מקצוע</th><th>נושא</th><th></th></tr></thead>
+        <tbody id="planRows"></tbody></table>
+      </div>
+    </div>
+  </section>
+</main>
+<datalist id="subjectsList"></datalist>
+
+<script>
+var S = { init:null, lesson:null, students:[], exams:[], editingExamId:'' };
+var $ = function (id) { return document.getElementById(id); };
+
+function call(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return new Promise(function (resolve, reject) {
+    var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) { reject(e); });
+    // בפרויקט C כל הקריאות עוברות דרך callStaffApi; בפריסה ישירה בפרויקט A (Workspace) – ישירות
+    if (r.callStaffApi) r.callStaffApi(fn, args); else r[fn].apply(r, args);
+  });
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+  return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function showMsg(id, text, kind) { $(id).innerHTML = text ? '<div class="msg ' + (kind || 'ok') + '">' + esc(text) + '</div>' : ''; }
+function errText(e) { return (e && e.message) ? e.message : String(e); }
+function fmtDate(iso) { if (!iso) return ''; var p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+function fillSelect(el, items, withEmpty) {
+  el.innerHTML = (withEmpty ? '<option value="">' + esc(withEmpty) + '</option>' : '') +
+    items.map(function (i) { var v = typeof i === 'object' ? i.value : i, t = typeof i === 'object' ? i.text : i;
+      return '<option value="' + esc(v) + '">' + esc(t) + '</option>'; }).join('');
+}
+
+/* ---------- ניווט ---------- */
+document.querySelectorAll('nav button').forEach(function (b) {
+  b.addEventListener('click', function () { showTab(b.dataset.tab); });
+});
+function showTab(name) {
+  document.querySelectorAll('nav button').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === name); });
+  ['att', 'exams', 'grades', 'plan'].forEach(function (t) { $('tab-' + t).classList.toggle('hidden', t !== name); });
+  if (name === 'exams' || name === 'grades') loadExams();
+  if (name === 'plan') loadPlan();
+}
+
+/* ---------- טעינה ראשונית ---------- */
+call('api_init').then(function (d) {
+  S.init = d;
+  $('school').textContent = d.schoolName ? d.schoolName + ' – מערכת צוות' : 'מערכת צוות';
+  $('hello').textContent = 'שלום ' + d.me.name + ' · יום ' + d.dayName + ', ' + fmtDate(d.today);
+  ['aClass', 'eClass', 'pClass'].forEach(function (id) { fillSelect($(id), d.classes); });
+  fillSelect($('eFilter'), d.classes, 'כל הכיתות');
+  fillSelect($('aPeriod'), d.periods.map(function (p) { return { value:p.period, text:'שעה ' + p.period + ' (' + p.start + '–' + p.end + ')' }; }));
+  $('subjectsList').innerHTML = d.subjects.map(function (s) { return '<option value="' + esc(s) + '">'; }).join('');
+  $('aDate').value = d.today; $('eDate').value = d.today;
+  renderTodayChips();
+  if (d.current) pickLesson(d.current);
+  else $('lessonTitle').textContent = d.lessons.length ? 'אין שיעור כרגע. בחרו שיעור מהיום:' : 'אין לך שיעורים היום לפי מערכת השעות.';
+}).catch(function (e) { showMsg('globalMsg', errText(e), 'err'); $('hello').textContent = ''; });
+
+function renderTodayChips() {
+  var d = S.init;
+  $('todayChips').innerHTML = d.lessons.map(function (l, i) {
+    var on = S.lesson && S.lesson.date === d.today && S.lesson.period === l.period ? ' on' : '';
+    return '<button class="chip' + on + '" data-i="' + i + '">שעה ' + esc(l.period) + ' · ' + esc(l.className) + ' · ' + esc(l.subject) + '</button>';
+  }).join('');
+  $('todayChips').querySelectorAll('.chip').forEach(function (c) {
+    c.addEventListener('click', function () { pickLesson(d.lessons[Number(c.dataset.i)]); });
+  });
+}
+
+function pickLesson(l) {
+  loadLesson({ date: S.init.today, period: l.period, className: l.className, subject: l.subject });
+}
+$('loadLessonBtn').addEventListener('click', function () {
+  loadLesson({ date: $('aDate').value, period: $('aPeriod').value, className: $('aClass').value, subject: $('aSubject').value.trim() });
+});
+
+/* ---------- נוכחות ---------- */
+function loadLesson(req) {
+  if (!req.date || !req.period || !req.className) { showMsg('attMsg', 'יש לבחור תאריך, שעה וכיתה', 'err'); return; }
+  S.lesson = req;
+  $('lessonTitle').textContent = 'שעה ' + req.period + ' · כיתה ' + req.className + (req.subject ? ' · ' + req.subject : '') +
+    (req.date !== S.init.today ? ' · ' + fmtDate(req.date) : '');
+  $('lessonTopicView').textContent = 'טוען…';
+  renderTodayChips();
+  showMsg('attMsg', '');
+  call('api_getLesson', req).then(function (d) {
+    S.students = d.students;
+    $('aTopic').value = d.topic || '';
+    $('lessonTopicView').textContent = d.topic ? fmtDate(req.date) + ' – ' + d.topic : 'לא נמצא נושא בתוכנית השנתית';
+    $('savedNote').classList.toggle('hidden', !d.alreadySaved);
+    $('attCard').classList.remove('hidden');
+    renderStudents();
+    if (d.students.some(function (s) { return s.hasPhoto; })) {
+      call('api_getPhotos', req.className).then(function (photos) {
+        S.students.forEach(function (s) { if (photos[s.id]) s.photo = photos[s.id]; });
+        renderStudents();
+      }).catch(function () {});
+    }
+  }).catch(function (e) { $('lessonTopicView').textContent = ''; showMsg('attMsg', errText(e), 'err'); });
+}
+
+function renderStudents() {
+  var order = S.init.statuses;
+  $('studentList').innerHTML = S.students.map(function (s, i) {
+    var initials = s.name.split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 2);
+    var pic = s.photo ? '<img src="' + s.photo + '" alt="">' : '<div class="ph">' + esc(initials) + '</div>';
+    return '<div class="stu s-' + esc(s.status) + '" data-i="' + i + '">' + pic +
+      '<div class="nm">' + esc(s.name) + '</div>' +
+      '<input class="note" placeholder="הערה" value="' + esc(s.note) + '" data-i="' + i + '">' +
+      '<div class="st">' + esc(s.status) + '</div></div>';
+  }).join('') || '<p class="muted">אין תלמידים בכיתה הזו.</p>';
+  $('studentList').querySelectorAll('.stu').forEach(function (row) {
+    row.addEventListener('click', function (ev) {
+      if (ev.target.classList.contains('note')) return;
+      var s = S.students[Number(row.dataset.i)];
+      s.status = order[(order.indexOf(s.status) + 1) % order.length];
+      renderStudents();
+    });
+  });
+  $('studentList').querySelectorAll('input.note').forEach(function (inp) {
+    inp.addEventListener('input', function () { S.students[Number(inp.dataset.i)].note = inp.value; });
+  });
+  var abs = S.students.filter(function (s) { return s.status === 'חיסור'; }).length;
+  var late = S.students.filter(function (s) { return s.status === 'איחור'; }).length;
+  $('attCounts').textContent = S.students.length + ' תלמידים · ' + abs + ' חיסורים · ' + late + ' איחורים';
+}
+
+$('allPresentBtn').addEventListener('click', function () {
+  S.students.forEach(function (s) { s.status = 'נוכח'; }); renderStudents();
+});
+$('saveAttBtn').addEventListener('click', function () {
+  var btn = $('saveAttBtn'); btn.disabled = true; showMsg('attMsg', 'שומר…', 'warn');
+  var p = { date:S.lesson.date, period:S.lesson.period, className:S.lesson.className, subject:S.lesson.subject,
+    topic:$('aTopic').value.trim(),
+    records:S.students.map(function (s) { return { id:s.id, status:s.status, note:s.note }; }) };
+  call('api_saveAttendance', p).then(function (r) {
+    showMsg('attMsg', r.message, 'ok'); $('savedNote').classList.remove('hidden');
+  }).catch(function (e) { showMsg('attMsg', errText(e), 'err'); })
+    .then(function () { btn.disabled = false; });
+});
+
+/* ---------- מבחנים ---------- */
+function examFromForm() {
+  return { id:S.editingExamId, date:$('eDate').value, className:$('eClass').value, subject:$('eSubject').value.trim(),
+    topic:$('eTopic').value.trim(), material:$('eMaterial').value.trim(), reviewLink:$('eReview').value.trim() };
+}
+function resetExamForm() {
+  S.editingExamId = '';
+  ['eSubject', 'eTopic', 'eMaterial', 'eReview'].forEach(function (id) { $(id).value = ''; });
+  $('examFormTitle').textContent = 'מבחן חדש';
+  $('cancelEditBtn').classList.add('hidden'); $('forceExamBtn').classList.add('hidden');
+  $('examWarn').innerHTML = '';
+}
+$('saveExamBtn').addEventListener('click', function () {
+  var ex = examFromForm();
+  showMsg('examMsg', ''); $('examWarn').innerHTML = '';
+  call('api_checkExam', ex).then(function (warnings) {
+    if (warnings.length) {
+      $('examWarn').innerHTML = '<div class="msg warn"><b>אזהרת עומס:</b><br>' + warnings.map(esc).join('<br>') +
+        '<br>אפשר לבחור תאריך אחר, או לשמור בכל זאת.</div>';
+      $('forceExamBtn').classList.remove('hidden');
+    } else saveExam(ex);
+  }).catch(function (e) { showMsg('examMsg', errText(e), 'err'); });
+});
+$('forceExamBtn').addEventListener('click', function () { saveExam(examFromForm()); });
+$('cancelEditBtn').addEventListener('click', resetExamForm);
+['eDate', 'eClass'].forEach(function (id) { $(id).addEventListener('change', function () {
+  $('forceExamBtn').classList.add('hidden'); $('examWarn').innerHTML = ''; }); });
+
+function saveExam(ex) {
+  call('api_saveExam', ex).then(function (id) {
+    showMsg('examMsg', 'המבחן נשמר (מזהה ' + id + ')', 'ok'); resetExamForm(); loadExams();
+  }).catch(function (e) { showMsg('examMsg', errText(e), 'err'); });
+}
+$('eFilter').addEventListener('change', renderExams);
+
+function loadExams() {
+  return call('api_listExams', '').then(function (list) {
+    S.exams = list; renderExams(); renderExamSelect();
+  }).catch(function (e) { showMsg('examMsg', errText(e), 'err'); });
+}
+function renderExams() {
+  var f = $('eFilter').value;
+  var rows = S.exams.filter(function (e) { return !f || e.className === f; });
+  $('examRows').innerHTML = rows.map(function (e) {
+    var i = S.exams.indexOf(e);
+    return '<tr class="' + (e.warning ? 'conflict' : '') + '"><td>' + fmtDate(e.date) + '</td><td>' + esc(e.className) +
+      '</td><td>' + esc(e.subject) + '</td><td>' + esc(e.topic) +
+      (e.warning ? '<div class="muted" style="color:var(--bad)">⚠ ' + esc(e.warning) + '</div>' : '') +
+      '</td><td class="muted">' + esc(e.id) + '</td><td style="white-space:nowrap">' +
+      (e.canEdit ? '<button class="chip" data-act="edit" data-i="' + i + '">עריכה</button> ' +
+        '<button class="chip" data-act="grades" data-i="' + i + '">ציונים</button> ' +
+        '<button class="chip" data-act="del" data-i="' + i + '">מחיקה</button>' : '') + '</td></tr>';
+  }).join('') || '<tr><td colspan="6" class="muted">אין מבחנים</td></tr>';
+  $('examRows').querySelectorAll('button[data-act]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var e = S.exams[Number(b.dataset.i)];
+      if (b.dataset.act === 'edit') {
+        S.editingExamId = e.id; $('eDate').value = e.date; $('eClass').value = e.className; $('eSubject').value = e.subject;
+        $('eTopic').value = e.topic; $('eMaterial').value = e.material; $('eReview').value = e.reviewLink;
+        $('examFormTitle').textContent = 'עריכת מבחן ' + e.id; $('cancelEditBtn').classList.remove('hidden');
+        window.scrollTo(0, 0);
+      } else if (b.dataset.act === 'grades') {
+        showTab('grades'); $('gExam').value = e.id; loadGradeSheet(e.id);
+      } else if (b.dataset.act === 'del') {
+        if (!confirm('למחוק את המבחן ' + e.subject + ' ב-' + fmtDate(e.date) + '?')) return;
+        call('api_deleteExam', e.id).then(loadExams).catch(function (err) { showMsg('examMsg', errText(err), 'err'); });
+      }
+    });
+  });
+}
+
+/* ---------- ציונים ---------- */
+function renderExamSelect() {
+  var cur = $('gExam').value;
+  var mine = S.exams.filter(function (e) { return e.canEdit; }).slice().reverse();
+  fillSelect($('gExam'), mine.map(function (e) {
+    return { value:e.id, text:fmtDate(e.date) + ' · ' + e.className + ' · ' + e.subject + ' – ' + e.topic };
+  }), 'בחרו מבחן');
+  if (cur) $('gExam').value = cur;
+}
+$('gExam').addEventListener('change', function () { if ($('gExam').value) loadGradeSheet($('gExam').value); });
+
+function loadGradeSheet(id) {
+  showMsg('gradeMsg', '');
+  call('api_gradeSheet', id).then(function (d) {
+    S.gradeSheet = d;
+    $('gTitle').textContent = d.exam.subject + ' – ' + d.exam.topic + ' · כיתה ' + d.exam.className + ' · ' + fmtDate(d.exam.date);
+    $('gradeRows').innerHTML = d.students.map(function (s, i) {
+      return '<tr><td>' + esc(s.name) + '</td><td><input type="number" min="0" max="100" data-g="' + i + '" value="' + esc(s.grade) + '"></td>' +
+        '<td><input data-n="' + i + '" value="' + esc(s.note) + '"></td><td>' +
+        (s.scan ? '<a href="' + esc(s.scan) + '" target="_blank">פתיחה</a>' : '<span class="muted">—</span>') + '</td></tr>';
+    }).join('');
+    $('saveGradesBtn').disabled = !d.canEdit;
+    $('gradeCard').classList.remove('hidden');
+  }).catch(function (e) { showMsg('gradeMsg', errText(e), 'err'); });
+}
+$('saveGradesBtn').addEventListener('click', function () {
+  var d = S.gradeSheet;
+  var rows = d.students.map(function (s, i) {
+    return { id:s.id, grade:document.querySelector('[data-g="' + i + '"]').value, note:document.querySelector('[data-n="' + i + '"]').value };
+  });
+  $('saveGradesBtn').disabled = true;
+  call('api_saveGrades', d.exam.id, rows).then(function (r) { showMsg('gradeMsg', r.message, 'ok'); })
+    .catch(function (e) { showMsg('gradeMsg', errText(e), 'err'); })
+    .then(function () { $('saveGradesBtn').disabled = false; });
+});
+
+/* ---------- תוכנית שנתית ---------- */
+function parseUserDate(s) {
+  s = s.trim();
+  var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+  if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+  m = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/.exec(s);
+  if (m) { var y = m[3].length === 2 ? '20' + m[3] : m[3]; return y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); }
+  return '';
+}
+$('addPlanBtn').addEventListener('click', function () {
+  var lines = $('pBulk').value.split('\n').map(function (l) { return l.trim(); }).filter(String);
+  var rows = [], bad = [];
+  lines.forEach(function (l) {
+    var m = /^(\S+)[\s,;\t]+(.+)$/.exec(l);
+    var date = m ? parseUserDate(m[1]) : '';
+    if (!date) bad.push(l); else rows.push({ date:date, topic:m[2].trim(), className:$('pClass').value, subject:$('pSubject').value.trim() });
+  });
+  if (bad.length) { showMsg('planMsg', 'לא הבנתי את התאריך בשורות: ' + bad.join(' | '), 'err'); return; }
+  if (!rows.length) { showMsg('planMsg', 'אין שורות להוספה', 'err'); return; }
+  call('api_addPlan', rows).then(function (n) {
+    showMsg('planMsg', 'נוספו ' + n + ' שיעורים', 'ok'); $('pBulk').value = ''; loadPlan();
+  }).catch(function (e) { showMsg('planMsg', errText(e), 'err'); });
+});
+function loadPlan() {
+  call('api_listPlan').then(function (list) {
+    S.plan = list;
+    $('planRows').innerHTML = list.map(function (p, i) {
+      return '<tr><td>' + fmtDate(p.date) + '</td><td>' + esc(p.className) + '</td><td>' + esc(p.subject) + '</td><td>' + esc(p.topic) +
+        '</td><td><button class="chip" data-i="' + i + '">מחיקה</button></td></tr>';
+    }).join('') || '<tr><td colspan="5" class="muted">עוד אין שיעורים בתוכנית</td></tr>';
+    $('planRows').querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        call('api_deletePlan', S.plan[Number(b.dataset.i)]).then(loadPlan)
+          .catch(function (e) { showMsg('planMsg', errText(e), 'err'); });
+      });
+    });
+  }).catch(function (e) { showMsg('planMsg', errText(e), 'err'); });
+}
+</script>
+</body>
+</html>

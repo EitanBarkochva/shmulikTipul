@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<base target="_blank">
+<style>
+  :root { --bg:#f5f7fb; --ink:#1d2433; --muted:#6b7385; --line:#e2e6ee; --brand:#2457c5;
+          --ok:#1f8a4c; --okbg:#e3f5ea; --bad:#c62828; --badbg:#fde2e1; --late:#a86200; --latebg:#fff1d6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Assistant","Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--ink); font-size:16px; }
+  main { max-width:760px; margin:0 auto; padding:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+  .who { display:flex; gap:14px; align-items:center; }
+  .who img, .who .ph { width:64px; height:64px; border-radius:50%; object-fit:cover; background:#e9edf4; display:flex; align-items:center; justify-content:center; font-weight:700; color:var(--muted); font-size:22px; flex:none; }
+  .who h1 { margin:0; font-size:22px; }
+  select { font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:8px; }
+  h2 { font-size:17px; margin:0 0 10px; }
+  .stats { display:flex; gap:10px; flex-wrap:wrap; }
+  .stat { flex:1 1 100px; border-radius:10px; padding:10px; text-align:center; }
+  .stat b { display:block; font-size:26px; }
+  .s-ok { background:var(--okbg); color:var(--ok); } .s-bad { background:var(--badbg); color:var(--bad); } .s-late { background:var(--latebg); color:var(--late); }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:right; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:13px; }
+  .grade { font-weight:700; font-size:18px; }
+  .muted { color:var(--muted); font-size:14px; }
+  .err { background:var(--badbg); color:var(--bad); padding:12px; border-radius:10px; }
+  a { color:var(--brand); }
+  .wrap { overflow-x:auto; }
+  .btn { font:inherit; font-weight:600; background:var(--brand); color:#fff; border:0; border-radius:8px; padding:9px 18px; cursor:pointer; }
+  .btn[disabled] { opacity:.6; cursor:default; }
+  .rel label { display:block; margin:10px 0 4px; font-weight:600; font-size:15px; }
+  .rel input, .rel textarea, .rel select { font:inherit; width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px; }
+  .rel textarea { min-height:70px; resize:vertical; }
+  .lesson { display:flex; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); align-items:baseline; }
+  .lesson:last-child { border-bottom:0; }
+  .lesson .p { font-weight:700; min-width:28px; }
+  .lesson small { color:var(--muted); font-size:13px; display:block; }
+  .tag { font-size:12px; font-weight:600; border-radius:6px; padding:1px 7px; margin-inline-start:6px; }
+  .tag-sub { background:var(--latebg); color:var(--late); } .tag-open { background:var(--badbg); color:var(--bad); }
+  .links { display:flex; gap:14px; flex-wrap:wrap; margin-top:10px; font-size:15px; }
+  .okmsg { background:var(--okbg); color:var(--ok); padding:12px; border-radius:10px; margin-top:10px; }
+</style>
+</head>
+<body>
+<main>
+  <div id="loading" class="card">טוען את הנתונים…</div>
+  <div id="error" class="err" style="display:none"></div>
+  <div id="content" style="display:none">
+    <div class="card who">
+      <div id="pic"></div>
+      <div style="flex:1">
+        <h1 id="name"></h1>
+        <div class="muted" id="cls"></div>
+        <div class="muted" id="homeroom"></div>
+      </div>
+      <select id="kids" style="display:none"></select>
+    </div>
+    <div class="card rel" id="relCard" style="display:none">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px">
+        <h2 style="margin:0">שיחרורון</h2>
+        <button class="btn" id="relOpen" type="button">בקשת שחרור מוקדם</button>
+      </div>
+      <form id="relForm" style="display:none" autocomplete="on">
+        <label for="relParent">שם ההורה</label>
+        <input id="relParent" name="name" required maxlength="60">
+        <label for="relKid">שם הילד/ה</label>
+        <select id="relKid" required></select>
+        <label for="relDate">תאריך</label>
+        <input id="relDate" type="date" required>
+        <label for="relReason">סיבה <span class="muted">(לא חובה)</span></label>
+        <textarea id="relReason" maxlength="300"></textarea>
+        <div style="margin-top:12px"><button class="btn" id="relSend" type="submit">שליחה</button></div>
+      </form>
+      <div id="relMsg"></div>
+    </div>
+    <div class="card rel" id="absCard" style="display:none">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px">
+        <h2 style="margin:0">דיווח היעדרות</h2>
+        <button class="btn" id="absOpen" type="button">דיווח על היעדרות</button>
+      </div>
+      <form id="absForm" style="display:none" autocomplete="on">
+        <label for="absParent">שם ההורה</label>
+        <input id="absParent" name="name" required maxlength="60">
+        <label for="absKid">שם הילד/ה</label>
+        <select id="absKid" required></select>
+        <div style="display:flex; gap:10px">
+          <div style="flex:1"><label for="absFrom">מתאריך</label><input id="absFrom" type="date" required></div>
+          <div style="flex:1"><label for="absTo">עד תאריך</label><input id="absTo" type="date" required></div>
+        </div>
+        <label for="absReason">סיבת ההיעדרות</label>
+        <select id="absReason" required></select>
+        <label for="absNote">פירוט <span class="muted" id="absNoteHint">(לא חובה)</span></label>
+        <textarea id="absNote" maxlength="300"></textarea>
+        <div style="margin-top:12px"><button class="btn" id="absSend" type="submit">שליחה</button></div>
+      </form>
+      <div id="absMsg"></div>
+      <div class="wrap" style="margin-top:10px"><table id="absList"></table></div>
+    </div>
+    <div class="card">
+      <h2 id="dayTitle">היום בכיתה</h2>
+      <div id="day"></div>
+      <div class="links" id="dayLinks"></div>
+    </div>
+    <div class="card">
+      <h2>נוכחות</h2>
+      <div class="stats" id="stats"></div>
+      <div class="wrap" style="margin-top:10px"><table id="events"></table></div>
+    </div>
+    <div class="card">
+      <h2>ציונים</h2>
+      <div class="wrap"><table id="grades"></table></div>
+    </div>
+    <div class="card">
+      <h2>מבחנים קרובים</h2>
+      <div class="wrap"><table id="upcoming"></table></div>
+    </div>
+    <div class="card">
+      <h2>שעות פרטניות</h2>
+      <div class="wrap"><table id="indiv"></table></div>
+    </div>
+    <div class="card">
+      <h2>אירועים קרובים</h2>
+      <div class="wrap"><table id="events2"></table></div>
+      <div class="links" id="evLinks"></div>
+    </div>
+    <p class="muted" id="foot"></p>
+  </div>
+</main>
+<script>
+/* =================== מפת הקוד של האזור האישי (הורים ותלמידים) ===================
+ * google.script.run.getMyData -> Gateway.gs (פרויקט C) -> doPost בפרויקט B עם אסימון הזהות של המשתמש.
+ * B מחזיר רק ילדים שהמייל המאומת רשום לידם (מייל תלמיד / הורה 1 / הורה 2) – ההגנה בשרת, לא בדף.
+ * render() מצייר את הכרטיסים; renderExtra() את חלקי מסך ההורים (היום בכיתה, שעות פרטניות, אירועים).
+ * טפסים: שיחרורון (submitRelease) ודיווח היעדרות (submitAbsence). ?view=release / ?view=absence פותחים טופס ישר.
+ */
+var $ = function (id) { return document.getElementById(id); };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+  return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function fmt(iso) { if (!iso) return ''; var p = iso.split('-'); return (+p[2]) + '.' + (+p[1]) + '.' + p[0]; }
+function safeUrl(u) { return /^https:\/\//.test(u || '') ? u : ''; }
+
+function load(studentId) {
+  $('loading').style.display = ''; $('error').style.display = 'none';
+  google.script.run.withSuccessHandler(render).withFailureHandler(function (e) {
+    $('loading').style.display = 'none';
+    $('error').textContent = (e && e.message) || String(e); $('error').style.display = '';
+  }).getMyData(studentId || '');
+}
+
+function render(d) {
+  $('loading').style.display = 'none';
+  if (!d.students.length) {
+    $('error').innerHTML = 'החשבון <b>' + esc(d.email) + '</b> אינו רשום ליד אף תלמיד.<br>' +
+      'אם נכנסתם עם חשבון אחר מזה שמסרתם לבית הספר, התנתקו והיכנסו עם החשבון הרשום, או פנו למזכירות.';
+    $('error').style.display = ''; return;
+  }
+  var s = d.selected;
+  $('content').style.display = '';
+  $('name').textContent = s.name;
+  $('cls').textContent = 'כיתה ' + s.className;
+  $('pic').innerHTML = s.photo ? '<img src="' + s.photo + '" alt="">' : '<div class="ph">' + esc(s.name.charAt(0)) + '</div>';
+  if (d.students.length > 1) {
+    $('kids').style.display = '';
+    $('kids').innerHTML = d.students.map(function (k) {
+      return '<option value="' + esc(k.id) + '"' + (k.id === s.id ? ' selected' : '') + '>' + esc(k.name) + ' (' + esc(k.className) + ')</option>';
+    }).join('');
+    $('kids').onchange = function () { load($('kids').value); };
+  }
+  var sum = d.attendance.summary;
+  $('stats').innerHTML = '<div class="stat s-ok"><b>' + sum['נוכח'] + '</b>נוכחות</div>' +
+    '<div class="stat s-bad"><b>' + sum['חיסור'] + '</b>חיסורים</div>' +
+    '<div class="stat s-late"><b>' + sum['איחור'] + '</b>איחורים</div>';
+  $('events').innerHTML = d.attendance.events.length
+    ? '<tr><th>תאריך</th><th>שעה</th><th>מקצוע</th><th>סטטוס</th><th>הערה</th></tr>' + d.attendance.events.map(function (e) {
+        return '<tr><td>' + fmt(e.date) + '</td><td>' + esc(e.period) + '</td><td>' + esc(e.subject) + '</td><td>' + esc(e.status) + '</td><td>' + esc(e.note) + '</td></tr>';
+      }).join('')
+    : '<tr><td class="muted">אין חיסורים או איחורים.</td></tr>';
+  $('grades').innerHTML = d.grades.length
+    ? '<tr><th>תאריך</th><th>מקצוע</th><th>נושא</th><th>ציון</th><th>מבחן בדוק</th></tr>' + d.grades.map(function (g) {
+        var link = safeUrl(g.scan);
+        return '<tr><td>' + fmt(g.date) + '</td><td>' + esc(g.subject) + '</td><td>' + esc(g.topic) +
+          (g.note ? '<div class="muted">' + esc(g.note) + '</div>' : '') + '</td><td class="grade">' + esc(g.grade) + '</td><td>' +
+          (link ? '<a href="' + esc(link) + '">צפייה</a>' : '<span class="muted">—</span>') + '</td></tr>';
+      }).join('')
+    : '<tr><td class="muted">עוד אין ציונים.</td></tr>';
+  $('upcoming').innerHTML = d.upcoming.length
+    ? '<tr><th>תאריך</th><th>מקצוע</th><th>נושא</th><th>חומר</th></tr>' + d.upcoming.map(function (x) {
+        var link = safeUrl(x.reviewLink);
+        return '<tr><td>' + fmt(x.date) + '</td><td>' + esc(x.subject) + '</td><td>' + esc(x.topic) + '</td><td>' + esc(x.material) +
+          (link ? ' <a href="' + esc(link) + '">חומרי חזרה</a>' : '') + '</td></tr>';
+      }).join('')
+    : '<tr><td class="muted">אין מבחנים קרובים.</td></tr>';
+  renderExtra(d.extra || {});
+  $('foot').textContent = 'מחובר/ת כ-' + d.email;
+  setupRelease(d);
+  setupAbsence(d);
+}
+
+/* ---------- מסך הורים: היום בכיתה, שעות פרטניות, אירועים ---------- */
+var DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+function dayName(iso) { var p = iso.split('-'); return DAYS[new Date(+p[0], +p[1] - 1, +p[2]).getDay()]; }
+function linkHtml(u, t) { u = safeUrl(u); return u ? '<a href="' + esc(u) + '">' + esc(t) + '</a>' : ''; }
+function renderExtra(x) {
+  $('homeroom').textContent = x.homeroom && x.homeroom.length ? 'מחנך/ת: ' + x.homeroom.join(', ') : '';
+  var day = x.day, links = x.links || {};
+  if (day) {
+    $('dayTitle').textContent = (day.isToday ? 'היום בכיתה' : 'המערכת הקרובה') + ' – יום ' + dayName(day.date) + ' ' + fmt(day.date);
+    $('day').innerHTML = day.lessons.length ? day.lessons.map(function (l) {
+      return '<div class="lesson"><span class="p">' + esc(l.period) + '</span><div style="flex:1"><b>' + esc(l.subject) + '</b>' +
+        (l.sub ? '<span class="tag tag-sub">מילוי מקום</span>' : '') + (l.open ? '<span class="tag tag-open">שינוי במערכת</span>' : '') +
+        '<small>' + (l.open ? 'המורה הקבוע/ה לא נמצא/ת היום, בית הספר מארגן מחליף/ה' : esc(l.teacher)) + '</small></div>' +
+        '<small dir="ltr">' + esc(l.start) + (l.end ? '–' + esc(l.end) : '') + '</small></div>';
+    }).join('') : '<p class="muted">אין שיעורים ביום הזה.</p>';
+  } else {
+    $('day').innerHTML = '<p class="muted">מערכת השעות לא זמינה כרגע.</p>';
+  }
+  $('dayLinks').innerHTML = [linkHtml(links.timetable, 'מערכת שעות שבועית'), linkHtml(links.today, 'מערכת יומית עם החלפות')].filter(String).join('');
+  var ind = x.indiv || [];
+  $('indiv').innerHTML = ind.length
+    ? '<tr><th>תאריך</th><th>מורה</th><th>נושא</th><th>משך</th></tr>' + ind.map(function (r) {
+        return '<tr><td>' + fmt(r.date) + '</td><td>' + esc(r.teacher) + '</td><td>' + esc(r.topic) + '</td><td>' + esc(r.minutes) + ' דק׳</td></tr>';
+      }).join('')
+    : '<tr><td class="muted">עוד לא נרשמו שעות פרטניות ב-4 החודשים האחרונים.</td></tr>';
+  var ev = x.events || [];
+  $('events2').innerHTML = ev.length
+    ? '<tr><th>תאריך</th><th>אירוע</th></tr>' + ev.map(function (e) {
+        var l = safeUrl(e.link);
+        return '<tr><td>' + fmt(e.date) + (e.end ? ' – ' + fmt(e.end) : '') + '</td><td>' + esc(e.title) +
+          (e.kind ? ' <span class="muted">(' + esc(e.kind) + ')</span>' : '') + (l ? ' <a href="' + esc(l) + '">פרטים</a>' : '') + '</td></tr>';
+      }).join('')
+    : '<tr><td class="muted">אין אירועים בחודשיים הקרובים.</td></tr>';
+  $('evLinks').innerHTML = linkHtml(links.calendar, 'לוח השנה המלא');
+}
+
+/* ---------- שיחרורון ---------- */
+var REL_OPEN_ON_LOAD = false;
+function isoDay(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function setupRelease(d) {
+  var kids = d.students.filter(function (k) { return k.parent; });
+  if (!kids.length) { $('relCard').style.display = 'none'; return; }
+  $('relCard').style.display = '';
+  var cur = $('relKid').value || (d.selected && d.selected.id);
+  $('relKid').innerHTML = kids.map(function (k) {
+    return '<option value="' + esc(k.id) + '"' + (k.id === cur ? ' selected' : '') + '>' + esc(k.name) + ' (' + esc(k.className) + ')</option>';
+  }).join('');
+  var now = new Date(), max = new Date(now.getTime() + 60 * 864e5);
+  $('relDate').min = isoDay(now); $('relDate').max = isoDay(max);
+  if (!$('relDate').value) $('relDate').value = isoDay(now);
+  if (REL_OPEN_ON_LOAD) { REL_OPEN_ON_LOAD = false; openRelease(); }
+}
+function openRelease() {
+  $('relForm').style.display = ''; $('relOpen').style.display = 'none'; $('relMsg').innerHTML = '';
+  $('relCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('relParent').focus();
+}
+$('relOpen').onclick = openRelease;
+$('relForm').onsubmit = function (ev) {
+  ev.preventDefault();
+  $('relSend').disabled = true; $('relMsg').innerHTML = '';
+  google.script.run.withSuccessHandler(function (r) {
+    $('relSend').disabled = false;
+    $('relForm').style.display = 'none'; $('relOpen').style.display = '';
+    $('relReason').value = '';
+    $('relMsg').innerHTML = '<div class="okmsg">השיחרורון של ' + esc(r.student) + ' ל-' + fmt(r.date) + ' נשלח לבית הספר.</div>';
+  }).withFailureHandler(function (e) {
+    $('relSend').disabled = false;
+    $('relMsg').innerHTML = '<div class="err" style="margin-top:10px">' + esc((e && e.message) || e) + '</div>';
+  }).submitRelease({ studentId: $('relKid').value, parentName: $('relParent').value,
+    date: $('relDate').value, reason: $('relReason').value });
+};
+/* ---------- דיווח היעדרות ---------- */
+var ABS_OPEN_ON_LOAD = false, ABS_ROWS = [];
+function drawAbsList() {
+  $('absList').innerHTML = ABS_ROWS.length
+    ? '<tr><th>תאריכים</th><th>סיבה</th><th>דווח ע"י</th><th>סטטוס</th></tr>' + ABS_ROWS.map(function (a) {
+        return '<tr><td>' + fmt(a.from) + (a.to && a.to !== a.from ? ' – ' + fmt(a.to) : '') + '</td><td>' + esc(a.reason) +
+          (a.note ? '<div class="muted">' + esc(a.note) + '</div>' : '') + '</td><td>' + esc(a.by) + '</td><td>' +
+          (a.status === 'טופל' ? 'התקבל בבית הספר' : 'נשלח') + '</td></tr>';
+      }).join('')
+    : '';
+}
+function setupAbsence(d) {
+  var kids = d.students.filter(function (k) { return k.parent; });
+  if (!kids.length) { $('absCard').style.display = 'none'; return; }
+  $('absCard').style.display = '';
+  var x = d.extra || {};
+  ABS_ROWS = x.absences || []; drawAbsList();
+  var cur = (d.selected && d.selected.id) || $('absKid').value;
+  $('absKid').innerHTML = kids.map(function (k) {
+    return '<option value="' + esc(k.id) + '"' + (k.id === cur ? ' selected' : '') + '>' + esc(k.name) + ' (' + esc(k.className) + ')</option>';
+  }).join('');
+  var reasons = x.absReasons || ['מחלה', 'אירוע משפחתי', 'תור לרופא / טיפול', 'נסיעה', 'אחר'];
+  if (!$('absReason').options.length) $('absReason').innerHTML = '<option value="">בחרו סיבה</option>' + reasons.map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('');
+  var now = new Date();
+  $('absFrom').min = isoDay(new Date(now.getTime() - 14 * 864e5)); $('absFrom').max = isoDay(new Date(now.getTime() + 120 * 864e5));
+  if (!$('absFrom').value) $('absFrom').value = isoDay(now);
+  if (!$('absTo').value) $('absTo').value = $('absFrom').value;
+  $('absTo').min = $('absFrom').value;
+  if (ABS_OPEN_ON_LOAD) { ABS_OPEN_ON_LOAD = false; openAbsence(); }
+}
+function openAbsence() {
+  $('absForm').style.display = ''; $('absOpen').style.display = 'none'; $('absMsg').innerHTML = '';
+  $('absCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('absParent').value = $('absParent').value || $('relParent').value;
+  $('absParent').focus();
+}
+$('absOpen').onclick = openAbsence;
+$('absFrom').onchange = function () { $('absTo').min = $('absFrom').value; if ($('absTo').value < $('absFrom').value) $('absTo').value = $('absFrom').value; };
+$('absReason').onchange = function () { $('absNoteHint').textContent = $('absReason').value === 'אחר' ? '(חובה)' : '(לא חובה)'; };
+$('absForm').onsubmit = function (ev) {
+  ev.preventDefault();
+  $('absSend').disabled = true; $('absMsg').innerHTML = '';
+  google.script.run.withSuccessHandler(function (r) {
+    $('absSend').disabled = false;
+    $('absForm').style.display = 'none'; $('absOpen').style.display = '';
+    $('absNote').value = '';
+    $('absMsg').innerHTML = '<div class="okmsg">ההיעדרות של ' + esc(r.student) + ' (' + fmt(r.from) + (r.to !== r.from ? ' – ' + fmt(r.to) : '') + ') נשלחה לבית הספר.</div>';
+    if ($('kids').value === r.studentId || !$('kids').value) { ABS_ROWS.unshift({ from: r.from, to: r.to, reason: r.reason, note: r.note, by: r.by, status: 'חדש' }); drawAbsList(); }
+  }).withFailureHandler(function (e) {
+    $('absSend').disabled = false;
+    $('absMsg').innerHTML = '<div class="err" style="margin-top:10px">' + esc((e && e.message) || e) + '</div>';
+  }).submitAbsence({ studentId: $('absKid').value, parentName: $('absParent').value,
+    from: $('absFrom').value, to: $('absTo').value, reason: $('absReason').value, note: $('absNote').value });
+};
+google.script.url.getLocation(function (loc) {
+  if (loc.parameter && loc.parameter.view === 'absence') {
+    if ($('absCard').style.display === '') openAbsence(); else ABS_OPEN_ON_LOAD = true;
+    return;
+  }
+  if (!(loc.parameter && loc.parameter.view === 'release')) return;
+  if ($('relCard').style.display === '') openRelease(); else REL_OPEN_ON_LOAD = true;
+});
+load('');
+</script>
+</body>
+</html>
