@@ -337,8 +337,10 @@
         '<div class="actions"><button class="btn" id="yes">כן, שלח</button><button class="btn sec" id="no">ביטול</button></div></div>';
       box.querySelector('#no').onclick = function () { box.innerHTML = ''; };
       box.querySelector('#yes').onclick = function () {
+        var latest = collect(); // נאסף מחדש, כדי לשלוח גם תיקונים שנעשו אחרי הלחיצה הראשונה
+        if (!latest.summary.trim()) { toast('כתוב סיכום לפני השליחה'); box.innerHTML = ''; ta.focus(); return; }
         this.disabled = true; busy(true);
-        call('sendSummary', s.id, data).then(function () { closeModal(); toast('הסיכום נשמר ונשלח להורה'); refresh(); },
+        call('sendSummary', s.id, latest).then(function () { closeModal(); toast('הסיכום נשמר ונשלח להורה'); refresh(); },
           function () { busy(false); box.innerHTML = ''; });
       };
     };
