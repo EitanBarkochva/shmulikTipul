@@ -70,6 +70,14 @@
   .ev { padding: 8px 10px; border-radius: 8px; background: var(--bg); margin-bottom: 6px; display: flex; gap: 10px; align-items: center; }
   .ev.mine { background: var(--accent-soft); cursor: pointer; }
   .chart svg { width: 100%; height: auto; }
+  .today { border-color: var(--accent); }
+  .todayrow { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; background: var(--accent-soft); margin-bottom: 8px; cursor: pointer; }
+  .todayrow:hover { outline: 2px solid var(--accent); }
+  .todayrow .time { font-size: 20px; font-weight: 700; color: var(--accent); min-width: 58px; }
+  .todayrow .chev { color: var(--muted); font-size: 22px; }
+  .session-fields { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  textarea.summary { min-height: 200px; line-height: 1.6; }
+  .confirm { margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--warn-soft); }
   .linkbox { background: var(--bg); padding: 10px; border-radius: 8px; word-break: break-all; font-size: 13px; direction: ltr; text-align: left; }
   @media (max-width: 640px) {
     header { flex-direction: column; align-items: stretch; gap: 8px; }
@@ -230,21 +238,35 @@
   VIEWS.dashboard = function () {
     app.innerHTML = '<div class="empty">טוען...</div>';
     call('getDashboard').then(function (d) {
-      var html = '<h2 style="margin:4px 0 16px">שלום ' + h(d.therapistName) + '</h2>' +
-        '<div class="grid" style="margin-bottom:16px">' +
+      var nowT = pad(new Date().getHours()) + ':' + pad(new Date().getMinutes());
+      var html = '<h2 style="margin:4px 0 4px">שלום ' + h(d.therapistName) + '</h2>' +
+        '<div class="muted" style="margin-bottom:16px">יום ' + dayName(d.today) + ', ' + fmtDate(d.today) + '</div>';
+
+      // הפגישות של היום: הדבר הראשון שרואים
+      html += '<div class="card today"><h2>הפגישות של היום' + (d.todaySessions.length ? ' (' + d.todaySessions.length + ')' : '') + '</h2>' +
+        (d.todaySessions.length ? d.todaySessions.map(function (s, i) {
+          var done = String(s.summary || '').trim();
+          var status = s.sentAt ? '<span class="tag good">נשלח להורה</span>' : done ? '<span class="tag good">סוכם</span>'
+            : fmtTime(s.start) <= nowT ? '<span class="tag warn">לכתוב סיכום</span>' : '<span class="tag">מתוכננת</span>';
+          return '<div class="todayrow" data-s="t' + i + '"><div class="time">' + fmtTime(s.start) + '</div>' +
+            '<div class="grow"><b>' + h(s.patientName) + '</b><div class="muted">' + h(s.duration || 45) + ' דקות' + (s.parentName ? ' · הורה: ' + h(s.parentName) : '') + '</div></div>' +
+            status + '<span class="chev">‹</span></div>';
+        }).join('') : '<div class="empty">אין פגישות היום.</div>') + '</div>';
+
+      html += '<div class="grid" style="margin-bottom:16px">' +
         '<div class="stat"><div class="l">מטופלים פעילים</div><div class="v">' + d.activeCount + '</div></div>' +
-        '<div class="stat"><div class="l">פגישות בשבוע הקרוב</div><div class="v">' + d.upcoming.length + '</div></div>' +
+        '<div class="stat"><div class="l">פגישות בהמשך השבוע</div><div class="v">' + d.upcoming.length + '</div></div>' +
         '<div class="stat"><div class="l">הכנסות החודש</div><div class="v">' + money(d.monthIncome) + '</div></div>' +
         '<div class="stat"><div class="l">יתרות פתוחות</div><div class="v" style="color:' + (d.totalDue > 0 ? 'var(--bad)' : 'inherit') + '">' + money(d.totalDue) + '</div></div>' +
         '</div>';
 
-      html += '<div class="card"><h2>פגישות בשבוע הקרוב</h2>' + (d.upcoming.length ? d.upcoming.map(function (s) {
-        return '<div class="row" data-p="' + h(s.patientId) + '" style="cursor:pointer"><div class="grow"><b>' + h(s.patientName) + '</b><div class="muted">יום ' + dayName(s.start) + ', ' + fmtDT(s.start) + '</div></div></div>';
-      }).join('') : '<div class="empty">אין פגישות מתוכננות. אפשר לקבוע פגישה מתוך תיק המטופל.</div>') + '</div>';
-
-      html += '<div class="card"><h2>פגישות שמחכות לסיכום</h2>' + (d.needSummary.length ? d.needSummary.map(function (s) {
-        return '<div class="row" data-p="' + h(s.patientId) + '" data-tab="sessions" style="cursor:pointer"><div class="grow"><b>' + h(s.patientName) + '</b><div class="muted">' + fmtDT(s.start) + '</div></div><span class="tag warn">חסר סיכום</span></div>';
+      html += '<div class="card"><h2>פגישות קודמות שמחכות לסיכום</h2>' + (d.needSummary.length ? d.needSummary.map(function (s, i) {
+        return '<div class="row" data-s="n' + i + '" style="cursor:pointer"><div class="grow"><b>' + h(s.patientName) + '</b><div class="muted">' + fmtDT(s.start) + '</div></div><span class="tag warn">חסר סיכום</span></div>';
       }).join('') : '<div class="empty">כל הסיכומים מעודכנים.</div>') + '</div>';
+
+      html += '<div class="card"><h2>בהמשך השבוע</h2>' + (d.upcoming.length ? d.upcoming.map(function (s) {
+        return '<div class="row" data-p="' + h(s.patientId) + '" style="cursor:pointer"><div class="grow"><b>' + h(s.patientName) + '</b><div class="muted">יום ' + dayName(s.start) + ', ' + fmtDT(s.start) + '</div></div></div>';
+      }).join('') : '<div class="empty">אין פגישות נוספות השבוע.</div>') + '</div>';
 
       html += '<div class="card"><h2>יתרות לתשלום</h2>' + (d.debts.length ? d.debts.map(function (x) {
         return '<div class="row" data-p="' + h(x.id) + '" data-tab="payments" style="cursor:pointer"><div class="grow"><b>' + h(x.name) + '</b></div><span class="tag bad">' + money(x.due) + '</span></div>';
@@ -252,8 +274,75 @@
 
       app.innerHTML = html;
       bindPatientLinks();
+      Array.prototype.forEach.call(app.querySelectorAll('[data-s]'), function (el) {
+        var key = el.getAttribute('data-s');
+        var s = (key.charAt(0) === 't' ? d.todaySessions : d.needSummary)[Number(key.slice(1))];
+        el.addEventListener('click', function () { openSession(s); });
+      });
     });
   };
+
+  /** חלון פגישה: כתיבת סיכום שנשמר בגיליון, ושליחה להורה */
+  function openSession(s) {
+    var archived = s.patientStatus === 'ארכיון';
+    var sel = function (f, opts, val) {
+      return '<select data-f="' + f + '">' + opts.map(function (o) {
+        var v = o === '-' ? '' : o;
+        return '<option value="' + h(v) + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + h(o) + '</option>';
+      }).join('') + '</select>';
+    };
+    var m = modal(
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">' +
+      '<div><h2 style="margin:0 0 4px">' + h(s.patientName) + '</h2><div class="muted">יום ' + dayName(s.start) + ', ' + fmtDT(s.start) + '</div></div>' +
+      '<button class="btn sec small" id="close">סגירה</button></div>' +
+      (s.sentAt ? '<div style="margin-top:10px"><span class="tag good">נשלח להורה ב-' + fmtDT(s.sentAt) + '</span></div>' : '') +
+      '<div class="session-fields" style="margin-top:14px">' +
+      '<div><label>מצב</label>' + sel('attendance', ['מתוכננת', 'התקיימה', 'בוטלה'], s.attendance) + '</div>' +
+      '<div><label>ציון התקדמות</label>' + sel('score', ['-', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'], s.score) + '</div>' +
+      '<div><label>תחום</label>' + sel('domain', ['-', 'רגשי', 'חברתי', 'התנהגותי', 'משפחתי', 'לימודי'], s.domain) + '</div>' +
+      '<div><label>להציג בדף ההורה</label>' + sel('share', ['לא', 'כן'], s.share === 'כן' ? 'כן' : 'לא') + '</div>' +
+      '</div>' +
+      '<label style="margin-top:12px">סיכום הפגישה</label>' +
+      '<textarea data-f="summary" class="summary" placeholder="מה עשינו, מה עלה, מה הלאה">' + h(s.summary) + '</textarea>' +
+      (archived ? '<p class="muted">המטופל בארכיון, אי אפשר לערוך.</p>' :
+        '<div class="actions">' +
+        '<button class="btn" id="save">שמירה</button>' +
+        (s.parentEmail ? '<button class="btn sec" id="send">' + (s.sentAt ? 'שמירה ושליחה שוב להורה' : 'שמירה ושליחה להורה') + '</button>'
+          : '<span class="muted" style="align-self:center">אין מייל הורה בתיק, אי אפשר לשלוח</span>') +
+        '<button class="btn sec" id="file">לתיק הילד</button></div>') +
+      '<div id="confirm"></div>');
+
+    var ta = m.querySelector('textarea');
+    ta.focus();
+    m.querySelector('#close').onclick = closeModal;
+    if (archived) return;
+    var collect = function () {
+      var data = { id: s.id };
+      Array.prototype.forEach.call(m.querySelectorAll('[data-f]'), function (f) { data[f.getAttribute('data-f')] = f.value; });
+      if (data.summary.trim() && data.attendance === 'מתוכננת') data.attendance = 'התקיימה';
+      return data;
+    };
+    var busy = function (on) { Array.prototype.forEach.call(m.querySelectorAll('.actions .btn'), function (b) { b.disabled = on; }); };
+    m.querySelector('#save').onclick = function () {
+      busy(true);
+      call('updateSession', collect()).then(function () { closeModal(); toast('הסיכום נשמר'); refresh(); }, function () { busy(false); });
+    };
+    m.querySelector('#file').onclick = function () { closeModal(); go('patient', { id: s.patientId, tab: 'sessions' }); };
+    var send = m.querySelector('#send');
+    if (send) send.onclick = function () {
+      var data = collect();
+      if (!data.summary.trim()) { toast('כתוב סיכום לפני השליחה'); ta.focus(); return; }
+      var box = m.querySelector('#confirm');
+      box.innerHTML = '<div class="confirm">לשלוח את הסיכום ל-' + h(s.parentEmail) + '? הוא יישמר בגיליון, יישמר כמסמך בתיקיית הילד ויוצג בדף ההורה.' +
+        '<div class="actions"><button class="btn" id="yes">כן, שלח</button><button class="btn sec" id="no">ביטול</button></div></div>';
+      box.querySelector('#no').onclick = function () { box.innerHTML = ''; };
+      box.querySelector('#yes').onclick = function () {
+        this.disabled = true; busy(true);
+        call('sendSummary', s.id, data).then(function () { closeModal(); toast('הסיכום נשמר ונשלח להורה'); refresh(); },
+          function () { busy(false); box.innerHTML = ''; });
+      };
+    };
+  }
 
   function bindPatientLinks() {
     Array.prototype.forEach.call(app.querySelectorAll('[data-p]'), function (el) {

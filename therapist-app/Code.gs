@@ -322,22 +322,34 @@ function getDashboard() {
   var patients = readAll_('patients');
   var sessions = readAll_('sessions');
   var payments = readAll_('payments');
-  var names = {};
-  patients.forEach(function (p) { names[p.id] = p.name; });
+  var names = {}, byId = {};
+  patients.forEach(function (p) { names[p.id] = p.name; byId[p.id] = p; });
+  // פגישה + פרטי הילד וההורה שצריך בחלון הפגישה
+  var withPatient = function (s) {
+    var c = clean_(s), p = byId[s.patientId] || {};
+    c.patientName = p.name || '';
+    c.parentName = p.parentName || '';
+    c.parentEmail = p.parentEmail || '';
+    c.patientStatus = p.status || '';
+    return c;
+  };
 
   var today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   var weekEnd = Utilities.formatDate(new Date(Date.now() + 7 * 864e5), TZ, 'yyyy-MM-dd');
   var nowIso = now_();
 
+  var todaySessions = sessions.filter(function (s) {
+    return s.start.slice(0, 10) === today && s.attendance !== ATT_CANCELED;
+  }).sort(function (a, b) { return a.start < b.start ? -1 : 1; }).map(withPatient);
+
   var upcoming = sessions.filter(function (s) {
-    return s.attendance === ATT_PLANNED && s.start.slice(0, 10) >= today && s.start.slice(0, 10) < weekEnd;
+    return s.attendance === ATT_PLANNED && s.start.slice(0, 10) > today && s.start.slice(0, 10) < weekEnd;
   }).sort(function (a, b) { return a.start < b.start ? -1 : 1; })
     .map(function (s) { var c = clean_(s); c.patientName = names[s.patientId] || ''; return c; });
 
   var needSummary = sessions.filter(function (s) {
-    return s.start < nowIso && s.attendance !== ATT_CANCELED && !String(s.summary).trim();
-  }).sort(function (a, b) { return a.start < b.start ? 1 : -1; })
-    .map(function (s) { var c = clean_(s); c.patientName = names[s.patientId] || ''; return c; });
+    return s.start < nowIso && s.start.slice(0, 10) !== today && s.attendance !== ATT_CANCELED && !String(s.summary).trim();
+  }).sort(function (a, b) { return a.start < b.start ? 1 : -1; }).map(withPatient);
 
   var active = patients.filter(function (p) { return p.status === STATUS_ACTIVE; });
   var debts = active.map(function (p) {
@@ -350,6 +362,8 @@ function getDashboard() {
 
   return {
     therapistName: props_().therapistName,
+    today: today,
+    todaySessions: todaySessions,
     activeCount: active.length,
     upcoming: upcoming,
     needSummary: needSummary.slice(0, 20),
