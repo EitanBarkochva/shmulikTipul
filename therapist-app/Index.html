@@ -122,6 +122,36 @@
     });
   }
 
+  /* טעינת מסך (load) ופעולה שאחריה המסך נטען מחדש (act).
+   * act שולח לשרת בקריאה אחת גם את הפעולה וגם את טעינת המסך הנוכחי, כך שהרענון אחריה מיידי. */
+  var lastLoad = null;   // הקריאה שטענה את המסך הנוכחי
+  var preloaded = null;  // נתונים שכבר הגיעו מהשרת לטעינה הבאה
+  var BOOT = <?!= boot ?>;
+  if (BOOT) preloaded = { key: JSON.stringify(['getDashboard', []]), data: BOOT, t: Date.now() };
+
+  function load(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    var key = JSON.stringify([fn, args]);
+    lastLoad = { fn: fn, args: args };
+    if (preloaded && preloaded.key === key && Date.now() - preloaded.t < 60000) {
+      var data = preloaded.data; preloaded = null;
+      return Promise.resolve(data);
+    }
+    preloaded = null;
+    return call.apply(null, [fn].concat(args));
+  }
+
+  function act(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    var calls = [[fn, args]];
+    var target = lastLoad; // המסך שהיה פתוח כשהפעולה התחילה (גם אם בינתיים עברו מסך)
+    if (target) calls.push([target.fn, target.args]);
+    return call('batch', calls).then(function (res) {
+      if (target) preloaded = { key: JSON.stringify([target.fn, target.args]), data: res[1], t: Date.now() };
+      return res[0];
+    });
+  }
+
   function h(s) {
     return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -237,7 +267,7 @@
 
   VIEWS.dashboard = function () {
     app.innerHTML = '<div class="empty">טוען...</div>';
-    call('getDashboard').then(function (d) {
+    load('getDashboard').then(function (d) {
       var nowT = pad(new Date().getHours()) + ':' + pad(new Date().getMinutes());
       var html = '<h2 style="margin:4px 0 4px">שלום ' + h(d.therapistName) + '</h2>' +
         '<div class="muted" style="margin-bottom:16px">יום ' + dayName(d.today) + ', ' + fmtDate(d.today) + '</div>';
@@ -325,7 +355,7 @@
     var busy = function (on) { Array.prototype.forEach.call(m.querySelectorAll('.actions .btn'), function (b) { b.disabled = on; }); };
     m.querySelector('#save').onclick = function () {
       busy(true);
-      call('updateSession', collect()).then(function () { closeModal(); toast('הסיכום נשמר'); refresh(); }, function () { busy(false); });
+      act('updateSession', collect()).then(function () { closeModal(); toast('הסיכום נשמר'); refresh(); }, function () { busy(false); });
     };
     m.querySelector('#file').onclick = function () { closeModal(); go('patient', { id: s.patientId, tab: 'sessions' }); };
     var send = m.querySelector('#send');
@@ -340,7 +370,7 @@
         var latest = collect(); // נאסף מחדש, כדי לשלוח גם תיקונים שנעשו אחרי הלחיצה הראשונה
         if (!latest.summary.trim()) { toast('כתוב סיכום לפני השליחה'); box.innerHTML = ''; ta.focus(); return; }
         this.disabled = true; busy(true);
-        call('sendSummary', s.id, latest).then(function () { closeModal(); toast('הסיכום נשמר ונשלח להורה'); refresh(); },
+        act('sendSummary', s.id, latest).then(function () { closeModal(); toast('הסיכום נשמר ונשלח להורה'); refresh(); },
           function () { busy(false); box.innerHTML = ''; });
       };
     };
@@ -356,7 +386,7 @@
 
   VIEWS.patients = function () {
     app.innerHTML = '<div class="empty">טוען...</div>';
-    call('listPatients', patientFilter.status).then(function (list) {
+    load('listPatients', patientFilter.status).then(function (list) {
       app.innerHTML =
         '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px">' +
         '<input id="q" placeholder="חיפוש לפי שם" value="' + h(patientFilter.q) + '" style="flex:1;min-width:160px">' +
@@ -417,7 +447,7 @@
 
   VIEWS.patient = function (arg) {
     app.innerHTML = '<div class="empty">טוען...</div>';
-    call('getPatient', arg.id).then(function (p) {
+    load('getPatient', arg.id).then(function (p) {
       var archived = p.status === 'ארכיון';
       app.innerHTML =
         '<div class="card" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">' +
@@ -482,7 +512,7 @@
       };
     };
     var r = el.querySelector('#restore');
-    if (r) r.onclick = function () { call('restorePatient', p.id).then(function () { toast('הוחזר לפעילים'); refresh(); }); };
+    if (r) r.onclick = function () { act('restorePatient', p.id).then(function () { toast('הוחזר לפעילים'); refresh(); }); };
   };
 
   TAB.progress = function (p, el, archived) {
@@ -501,15 +531,15 @@
           '<button class="btn sec small" data-del="' + h(g.id) + '">מחיקה</button>') + '</div>';
     }).join('') : '<div class="empty">עדיין אין יעדים.</div>';
     Array.prototype.forEach.call(gl.querySelectorAll('[data-g]'), function (b) {
-      b.onclick = function () { call('setGoalStatus', b.getAttribute('data-g'), b.getAttribute('data-s')).then(refresh); };
+      b.onclick = function () { act('setGoalStatus', b.getAttribute('data-g'), b.getAttribute('data-s')).then(refresh); };
     });
     Array.prototype.forEach.call(gl.querySelectorAll('[data-del]'), function (b) {
-      b.onclick = function () { call('deleteGoal', b.getAttribute('data-del')).then(refresh); };
+      b.onclick = function () { act('deleteGoal', b.getAttribute('data-del')).then(refresh); };
     });
     var add = el.querySelector('#addGoal');
     if (add) add.onclick = function () {
       var t = el.querySelector('#goalText').value.trim(); if (!t) return;
-      call('addGoal', p.id, t).then(refresh);
+      act('addGoal', p.id, t).then(refresh);
     };
   };
 
@@ -552,7 +582,7 @@
       var date = el.querySelector('#sDate').value, time = el.querySelector('#sTime').value;
       if (!date || !time) { toast('בחר תאריך ושעה'); return; }
       sc.disabled = true;
-      call('scheduleSessions', p.id, date + 'T' + time, el.querySelector('#sDur').value, el.querySelector('#sWeeks').value)
+      act('scheduleSessions', p.id, date + 'T' + time, el.querySelector('#sDur').value, el.querySelector('#sWeeks').value)
         .then(function (n) { toast(n === 1 ? 'הפגישה נקבעה ביומן' : n + ' פגישות נקבעו ביומן'); refresh(); }, function () { sc.disabled = false; });
     };
 
@@ -587,7 +617,7 @@
     Array.prototype.forEach.call(list.querySelectorAll('.session'), function (box) {
       var id = box.getAttribute('data-id');
       var save = box.querySelector('[data-save]');
-      if (save) save.onclick = function () { save.disabled = true; call('updateSession', collect(box)).then(function () { toast('נשמר'); refresh(); }, function () { save.disabled = false; }); };
+      if (save) save.onclick = function () { save.disabled = true; act('updateSession', collect(box)).then(function () { toast('נשמר'); refresh(); }, function () { save.disabled = false; }); };
       var send = box.querySelector('[data-send]');
       if (send) send.onclick = function () {
         var data = collect(box);
@@ -597,7 +627,7 @@
         m.querySelector('#no').onclick = closeModal;
         m.querySelector('#yes').onclick = function () {
           this.disabled = true;
-          call('sendSummary', id, data)
+          act('sendSummary', id, data)
             .then(function () { closeModal(); toast('הסיכום נשלח'); refresh(); }, closeModal);
         };
       };
@@ -605,7 +635,7 @@
       if (cancel) cancel.onclick = function () {
         var m = modal('<h2>לבטל את הפגישה?</h2><p>הפגישה תימחק מהיומן ותסומן כ"בוטלה".</p><div class="actions"><button class="btn bad" id="yes">בטל פגישה</button><button class="btn sec" id="no">חזרה</button></div>');
         m.querySelector('#no').onclick = closeModal;
-        m.querySelector('#yes').onclick = function () { this.disabled = true; call('cancelSession', id).then(function () { closeModal(); toast('הפגישה בוטלה'); refresh(); }); };
+        m.querySelector('#yes').onclick = function () { this.disabled = true; act('cancelSession', id).then(function () { closeModal(); toast('הפגישה בוטלה'); refresh(); }); };
       };
     });
   };
@@ -633,7 +663,7 @@
     var add = el.querySelector('#addPay');
     if (add) add.onclick = function () {
       add.disabled = true;
-      call('addPayment', { patientId: p.id, date: el.querySelector('#pDate').value, amount: el.querySelector('#pAmount').value,
+      act('addPayment', { patientId: p.id, date: el.querySelector('#pDate').value, amount: el.querySelector('#pAmount').value,
         method: el.querySelector('#pMethod').value, note: el.querySelector('#pNote').value })
         .then(function () { toast('התשלום נרשם'); refresh(); }, function () { add.disabled = false; });
     };
@@ -641,7 +671,7 @@
       btn.onclick = function () {
         var m = modal('<h2>למחוק את התשלום?</h2><div class="actions"><button class="btn bad" id="yes">מחיקה</button><button class="btn sec" id="no">ביטול</button></div>');
         m.querySelector('#no').onclick = closeModal;
-        m.querySelector('#yes').onclick = function () { call('deletePayment', btn.getAttribute('data-del')).then(function () { closeModal(); refresh(); }); };
+        m.querySelector('#yes').onclick = function () { act('deletePayment', btn.getAttribute('data-del')).then(function () { closeModal(); refresh(); }); };
       };
     });
   };
@@ -650,7 +680,12 @@
     el.innerHTML = '<div class="card"><h2>טפסים ומסמכים</h2>' +
       (archived ? '' : '<div class="actions" style="margin:0 0 12px"><label class="btn" style="color:#fff;margin:0">העלאת קובץ<input type="file" id="fileIn" multiple style="display:none"></label>' +
         (p.folderUrl ? '<a class="btn sec" target="_blank" href="' + h(p.folderUrl) + '">פתח תיקייה בדרייב</a>' : '') + '</div>') +
-      '<div id="flist">' + fileRows(p.files) + '</div></div>';
+      '<div id="flist">' + (p.files ? fileRows(p.files) : '<div class="empty">טוען קבצים...</div>') + '</div></div>';
+    if (!p.files) call('listFiles', p.id).then(function (list) {
+      p.files = list;
+      var fl = el.querySelector('#flist');
+      if (fl && current.arg && current.arg.tab === 'files') fl.innerHTML = fileRows(list);
+    });
     var input = el.querySelector('#fileIn');
     if (input) input.onchange = function () {
       var files = Array.prototype.slice.call(this.files);
@@ -659,7 +694,7 @@
       files.reduce(function (chain, f) {
         return chain.then(function () { return readFile(f); }).then(function (b64) { return call('uploadForm', p.id, b64, f.type || 'application/octet-stream', f.name); });
       }, Promise.resolve()).then(function (list) {
-        if (list) el.querySelector('#flist').innerHTML = fileRows(list);
+        if (list) { p.files = list; el.querySelector('#flist').innerHTML = fileRows(list); }
         toast('הקבצים הועלו');
       });
     };
@@ -721,7 +756,7 @@
       '<div class="muted">פגישות טיפול מסומנות בכחול. כדי לקבוע פגישה, היכנס לתיק המטופל.</div></div>';
     document.getElementById('prev').onclick = function () { weekStart.setDate(weekStart.getDate() - 7); VIEWS.calendar(); };
     document.getElementById('next').onclick = function () { weekStart.setDate(weekStart.getDate() + 7); VIEWS.calendar(); };
-    call('getWeek', startIso).then(function (events) {
+    load('getWeek', startIso).then(function (events) {
       var html = '';
       for (var i = 0; i < 7; i++) {
         var d = new Date(weekStart); d.setDate(d.getDate() + i);
@@ -740,7 +775,7 @@
   /* ----- תשלומים ----- */
   VIEWS.payments = function () {
     app.innerHTML = '<div class="empty">טוען...</div>';
-    call('getPayments').then(function (d) {
+    load('getPayments').then(function (d) {
       app.innerHTML =
         '<div class="card"><h2>יתרות לפי מטופל</h2>' + (d.balances.length ? '<table><tr><th>מטופל</th><th>פגישות</th><th>לחיוב</th><th>שולם</th><th>יתרה</th></tr>' +
           d.balances.map(function (b) {
@@ -759,7 +794,7 @@
   /* ----- הגדרות ----- */
   VIEWS.settings = function () {
     app.innerHTML = '<div class="empty">טוען...</div>';
-    call('getSettings').then(function (s) {
+    load('getSettings').then(function (s) {
       app.innerHTML = '<div class="card"><h2>הגדרות</h2><div class="form">' +
         '<div><label>שם המטפל (מופיע במיילים ובדף ההורים)</label><input id="tn" value="' + h(s.therapistName) + '"></div>' +
         '<div><label>מחיר ברירת מחדל לפגישה (₪)</label><input id="dp" type="number" value="' + h(s.defaultPrice) + '"></div>' +

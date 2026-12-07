@@ -44,10 +44,38 @@ var ATT_CANCELED = 'בוטלה';
 
 function doGet() {
   ensureSetup_();
-  return HtmlService.createTemplateFromFile('Index').evaluate()
+  var t = HtmlService.createTemplateFromFile('Index');
+  // נתוני המסך הראשי נשלחים יחד עם הדף, כך שאין עוד סיבוב לשרת אחרי הפתיחה
+  var boot = null;
+  try { boot = getDashboard(); } catch (e) { boot = null; }
+  t.boot = JSON.stringify(boot).replace(/</g, '\\u003c');
+  return t.evaluate()
     .setTitle('טיפול שמוליק')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setFaviconUrl('https://ssl.gstatic.com/docs/script/images/favicon.ico');
+}
+
+/* ---------- כמה פעולות בקריאה אחת לשרת ----------
+ * כל קריאה מהדפדפן לשרת עולה בערך שנייה, גם אם הפעולה עצמה מהירה.
+ * batch מריץ כמה פעולות ברצף בקריאה אחת (למשל: שמירה + טעינת המסך מחדש),
+ * והן גם חולקות את אותו זיכרון ואינדקסים. רק הפונקציות שברשימה מותרות.
+ */
+var BATCH_OK = {
+  getDashboard: getDashboard, listPatients: listPatients, getPatient: getPatient, getPayments: getPayments,
+  getWeek: getWeek, getSettings: getSettings, listFiles: listFiles,
+  updateSession: updateSession, sendSummary: sendSummary, cancelSession: cancelSession,
+  scheduleSessions: scheduleSessions, restorePatient: restorePatient,
+  addGoal: addGoal, setGoalStatus: setGoalStatus, deleteGoal: deleteGoal,
+  addPayment: addPayment, deletePayment: deletePayment
+};
+
+/** calls = [[שם פונקציה, [ארגומנטים]], ...]. מחזיר מערך תוצאות באותו סדר. */
+function batch(calls) {
+  return (calls || []).map(function (c) {
+    var fn = BATCH_OK[c[0]];
+    if (!fn) throw new Error('פעולה לא מוכרת: ' + c[0]);
+    return fn.apply(null, c[1] || []);
+  });
 }
 
 function include(name) {
@@ -100,11 +128,15 @@ function ensureSetup_() {
   _memo = {};
 }
 
-/* ---------- שכבת נתונים מעל Sheets (מהירה) ----------
+/* ---------- שכבת נתונים מעל Sheets (מהירה, עם אינדקסים) ----------
+ * הגיליון נשאר מקור האמת ששמוליק רואה. מעליו:
  * 1. זיכרון לכל קריאה לשרת (_memo): הגיליון נפתח פעם אחת וכל לשונית נקראת פעם אחת.
  * 2. מטמון (CacheService) ל-2 דקות בין קריאות, כך שמעבר בין מסכים לא קורא שוב מהגיליון.
- *    כל כתיבה של המערכת מוחקת את המטמון של אותה לשונית. שינוי ידני בגיליון יופיע תוך 2 דקות.
- * 3. כתיבה תמיד נעשית מול הנתונים העדכניים בגיליון (לא מהמטמון), בקריאה אחת ובכתיבה אחת.
+ * 3. אינדקסים בזיכרון כמו ב-SQL: לפי מזהה (id) ולפי מזהה מטופל (patientId),
+ *    כך שחיפוש שורה או "כל הפגישות של ילד" לא סורק את כל הטבלה.
+ * 4. כתיבה: עדכון שורה לפי מזהה קורא וכותב רק את השורה הזו (בעזרת האינדקס), והמטמון
+ *    מתעדכן במקום להימחק, כך שהמסך הבא לא צריך לקרוא שוב את כל הגיליון.
+ *    שינוי ידני בגיליון יופיע תוך 2 דקות לכל היותר (הכתיבות לא מאריכות את המטמון).
  */
 
 var CACHE_TTL = 120; // שניות
@@ -146,63 +178,120 @@ function cacheGet_(name) {
   try { return JSON.parse(str); } catch (e) { return null; }
 }
 
-function cachePut_(name, obj) {
+function cachePut_(name, obj, ttl) {
+  ttl = Math.floor(ttl || CACHE_TTL);
+  if (ttl < 5) { cacheDel_(name); return; }
   var str = JSON.stringify(obj);
   var n = Math.max(1, Math.ceil(str.length / CACHE_CHUNK));
-  if (n > 60) return; // גדול מדי למטמון, פשוט נקרא מהגיליון
+  if (n > 60) { cacheDel_(name); return; } // גדול מדי למטמון, פשוט נקרא מהגיליון
   var o = {};
   for (var i = 0; i < n; i++) o[name + '#' + i] = str.substr(i * CACHE_CHUNK, CACHE_CHUNK);
   o[name + '#n'] = String(n);
-  try { CacheService.getScriptCache().putAll(o, CACHE_TTL); } catch (e) { /* מטמון לא חובה */ }
+  try { CacheService.getScriptCache().putAll(o, ttl); } catch (e) { cacheDel_(name); }
+}
+
+function cacheDel_(name) {
+  try { CacheService.getScriptCache().remove(name + '#n'); } catch (e) { /* מטמון לא חובה */ }
+}
+
+/** קורא את הלשונית בקריאה אחת לגיליון, רק את העמודות של המערכת ורק עד השורה האחרונה עם נתונים. */
+function readSheet_(key) {
+  var cols = SCHEMA[key].cols;
+  var sh = sheet_(key);
+  var last = sh.getLastRow();
+  var values = last > 1 ? sh.getRange(2, 1, last - 1, cols.length).getValues() : [];
+  var rows = [];
+  for (var i = 0; i < values.length; i++) {
+    var row = values[i];
+    if (row.join('') === '') continue;
+    var o = parseRow_(key, row);
+    o._row = i + 2;
+    rows.push(o);
+  }
+  return rows;
+}
+
+function parseRow_(key, row) {
+  var cols = SCHEMA[key].cols;
+  var o = {};
+  for (var j = 0; j < cols.length; j++) {
+    var v = row[j];
+    if (v === undefined || v === null) v = '';
+    if (v instanceof Date) v = Utilities.formatDate(v, TZ, "yyyy-MM-dd'T'HH:mm");
+    o[cols[j][0]] = NUMERIC[cols[j][0]] ? (v === '' ? '' : Number(v)) : String(v);
+  }
+  return o;
+}
+
+/** הטבלה בזיכרון: {t: זמן הקריאה מהגיליון, rows: שורות}. נטענת מהמטמון או מהגיליון. */
+function table_(key) {
+  _memo.tables = _memo.tables || {};
+  if (!_memo.tables[key]) {
+    var cached = cacheGet_(cacheKey_(key));
+    if (cached && cached.rows) {
+      _memo.tables[key] = cached;
+    } else {
+      var ver = writeVer_(key);
+      _memo.tables[key] = { t: Date.now(), rows: readSheet_(key) };
+      // אם בזמן הקריאה מישהו אחר כתב ללשונית, לא שומרים במטמון עותק שאולי כבר ישן
+      if (writeVer_(key) === ver) cachePut_(cacheKey_(key), _memo.tables[key]);
+    }
+  }
+  return _memo.tables[key];
+}
+
+/** מונה כתיבות ללשונית (במטמון המשותף), כדי שקריאה איטית לא תדרוס במטמון כתיבה חדשה יותר */
+function writeVer_(key) {
+  try { return CacheService.getScriptCache().get('ver_' + cacheKey_(key)) || '0'; } catch (e) { return '0'; }
+}
+
+function bumpVer_(key) {
+  try { CacheService.getScriptCache().put('ver_' + cacheKey_(key), String(Date.now()) + Math.random(), 21600); } catch (e) { /* מטמון לא חובה */ }
+}
+
+/** אחרי כתיבה (בתוך הנעילה): מעדכן את הטבלה המשותפת במטמון, לא עותק מקומי ישן. התוקף לא מתארך. */
+function patchTable_(key, fn) {
+  bumpVer_(key);
+  if (_memo.idx) delete _memo.idx[key];
+  if (_memo.tables) delete _memo.tables[key];
+  var t = cacheGet_(cacheKey_(key));
+  if (!t || !t.rows) return;
+  fn(t.rows);
+  _memo.tables = _memo.tables || {};
+  _memo.tables[key] = t;
+  cachePut_(cacheKey_(key), t, CACHE_TTL - (Date.now() - t.t) / 1000);
 }
 
 function invalidate_(key) {
-  if (_memo.rows) delete _memo.rows[key];
-  try { CacheService.getScriptCache().remove(cacheKey_(key) + '#n'); } catch (e) { /* מטמון לא חובה */ }
+  bumpVer_(key);
+  if (_memo.tables) delete _memo.tables[key];
+  if (_memo.idx) delete _memo.idx[key];
+  cacheDel_(cacheKey_(key));
 }
 
-/** קורא את כל הלשונית בקריאה אחת לגיליון. מחזיר גם את הערכים הגולמיים לכתיבה חזרה. */
-function readSheet_(key) {
-  var cols = SCHEMA[key].cols;
-  var values = sheet_(key).getDataRange().getValues();
-  var rows = [];
-  for (var i = 1; i < values.length; i++) {
-    var row = values[i];
-    if (row.slice(0, cols.length).join('') === '') continue;
-    var o = { _row: i + 1 };
-    for (var j = 0; j < cols.length; j++) {
-      var v = row[j];
-      if (v === undefined) v = '';
-      if (v instanceof Date) v = Utilities.formatDate(v, TZ, "yyyy-MM-dd'T'HH:mm");
-      o[cols[j][0]] = NUMERIC[cols[j][0]] ? (v === '' ? '' : Number(v)) : String(v);
-    }
-    rows.push(o);
+/** כל השורות של לשונית (לקריאה בלבד: לא לשנות את האובייקטים שחוזרים). */
+function readAll_(key) {
+  return table_(key).rows;
+}
+
+/** אינדקס לפי עמודה: field -> {ערך: [שורות]}. נבנה פעם אחת לכל קריאה לשרת. */
+function index_(key, field) {
+  _memo.idx = _memo.idx || {};
+  _memo.idx[key] = _memo.idx[key] || {};
+  if (!_memo.idx[key][field]) {
+    var map = {};
+    readAll_(key).forEach(function (r) {
+      var v = r[field];
+      (map[v] = map[v] || []).push(r);
+    });
+    _memo.idx[key][field] = map;
   }
-  return { values: values, rows: rows };
+  return _memo.idx[key][field];
 }
 
-function copyRows_(rows) {
-  return rows.map(function (r) {
-    var c = {};
-    for (var k in r) c[k] = r[k];
-    return c;
-  });
-}
-
-/** כל השורות של לשונית. fresh=true עוקף את המטמון (משמש לפני כתיבה). */
-function readAll_(key, fresh) {
-  if (fresh) return readSheet_(key).rows;
-  _memo.rows = _memo.rows || {};
-  if (!_memo.rows[key]) {
-    var cached = cacheGet_(cacheKey_(key));
-    if (cached) {
-      _memo.rows[key] = cached;
-    } else {
-      _memo.rows[key] = readSheet_(key).rows;
-      cachePut_(cacheKey_(key), _memo.rows[key]);
-    }
-  }
-  return copyRows_(_memo.rows[key]);
+/** כל השורות של מטופל מסוים בלשונית (פגישות/תשלומים/יעדים/קישורים) */
+function byPatient_(key, patientId) {
+  return index_(key, 'patientId')[patientId] || [];
 }
 
 function toRow_(key, obj) {
@@ -227,10 +316,17 @@ function insertMany_(key, objs) {
   if (!objs.length) return objs;
   withLock_(function () {
     var sh = sheet_(key);
-    var width = SCHEMA[key].cols.length;
-    sh.getRange(sh.getLastRow() + 1, 1, objs.length, width)
+    var first = sh.getLastRow() + 1;
+    sh.getRange(first, 1, objs.length, SCHEMA[key].cols.length)
       .setValues(objs.map(function (o) { return toRow_(key, o); }));
-    invalidate_(key);
+    patchTable_(key, function (rows) {
+      objs.forEach(function (o, i) {
+        var c = {};
+        for (var k in o) c[k] = o[k];
+        c._row = first + i;
+        rows.push(c);
+      });
+    });
   });
   return objs;
 }
@@ -240,37 +336,74 @@ function insert_(key, obj) {
   return obj;
 }
 
+/** מוצא את מספר השורה של מזהה: קודם לפי האינדקס (ובודק שהשורה עדיין שם), ואם לא - חיפוש בעמודת המזהה. */
+function rowOf_(key, id) {
+  var sh = sheet_(key);
+  var known = (index_(key, 'id')[id] || [])[0];
+  if (known && known._row) {
+    var v = sh.getRange(known._row, 1).getValue();
+    if (String(v) === String(id)) return known._row;
+  }
+  var last = sh.getLastRow();
+  if (last < 2) return 0;
+  var cell = sh.getRange(2, 1, last - 1, 1).createTextFinder(String(id)).matchEntireCell(true).matchCase(true).findNext();
+  return cell ? cell.getRow() : 0;
+}
+
+/** מעדכן שורה אחת לפי מזהה: קורא וכותב רק את השורה הזו, מול הנתונים העדכניים בגיליון. */
+function updateById_(key, id, changes) {
+  var width = SCHEMA[key].cols.length;
+  var updated = withLock_(function () {
+    var n = rowOf_(key, id);
+    if (!n) return null;
+    var range = sheet_(key).getRange(n, 1, 1, width);
+    var r = parseRow_(key, range.getValues()[0]);
+    Object.keys(changes).forEach(function (k) { r[k] = changes[k]; });
+    range.setValues([toRow_(key, r)]);
+    r._row = n;
+    patchTable_(key, function (rows) {
+      for (var i = 0; i < rows.length; i++) if (rows[i].id === id) { rows[i] = r; return; }
+      rows.push(r);
+    });
+    return r;
+  });
+  return updated;
+}
+
 /** מעדכן את כל השורות שמתאימות: קריאה אחת וכתיבה אחת, מול הנתונים העדכניים בגיליון.
  *  changes = אובייקט שינויים, או פונקציה שמקבלת שורה ומחזירה את השינויים שלה. */
 function update_(key, match, changes) {
-  return withLock_(function () {
-    var data = readSheet_(key);
+  var hit = withLock_(function () {
+    var rows = readSheet_(key);
     var width = SCHEMA[key].cols.length;
-    var hit = data.rows.filter(match);
+    var hit = rows.filter(match);
     if (!hit.length) return [];
     var first = hit[0]._row, last = hit[hit.length - 1]._row;
-    var block = data.values.slice(first - 1, last).map(function (r) {
-      var row = r.slice(0, width);
-      while (row.length < width) row.push('');
-      return row;
-    });
+    var range = sheet_(key).getRange(first, 1, last - first + 1, width);
+    var block = range.getValues();
     hit.forEach(function (r) {
       var ch = typeof changes === 'function' ? changes(r) : changes;
       Object.keys(ch).forEach(function (k) { r[k] = ch[k]; });
       block[r._row - first] = toRow_(key, r);
     });
-    sheet_(key).getRange(first, 1, block.length, width).setValues(block);
-    invalidate_(key);
+    range.setValues(block);
+    // קראנו עכשיו את כל הלשונית מהגיליון (בתוך הנעילה), אז שומרים אותה במטמון כטבלה טרייה
+    bumpVer_(key);
+    if (_memo.idx) delete _memo.idx[key];
+    _memo.tables = _memo.tables || {};
+    _memo.tables[key] = { t: Date.now(), rows: rows };
+    cachePut_(cacheKey_(key), _memo.tables[key]);
     return hit;
   });
+  return hit;
 }
 
 function deleteRows_(key, match) {
   withLock_(function () {
-    var rows = readSheet_(key).rows.filter(match).map(function (r) { return r._row; }).sort(function (a, b) { return b - a; });
+    var rows = readSheet_(key).filter(match).map(function (r) { return r._row; }).sort(function (a, b) { return b - a; });
     var sh = sheet_(key);
     rows.forEach(function (n) { sh.deleteRow(n); });
-    invalidate_(key);
+    invalidate_(key); // מחיקה מזיזה את מספרי השורות, אז קוראים מחדש בפעם הבאה
   });
 }
 
@@ -289,30 +422,33 @@ function clean_(o) {
   return c;
 }
 
+/** שורה לפי מזהה, דרך האינדקס (בלי לסרוק את הטבלה) */
 function byId_(key, id) {
-  var r = readAll_(key).filter(function (x) { return x.id === id; })[0];
+  var r = (index_(key, 'id')[id] || [])[0];
   if (!r) throw new Error('לא נמצא');
   return r;
 }
 
 /* ---------- חישובים ---------- */
 
-function balanceFor_(patient, sessions, payments) {
+/** יתרה של מטופל: עובר רק על הפגישות והתשלומים שלו (דרך האינדקס לפי מטופל) */
+function balanceFor_(patient) {
   var price = Number(patient.price) || 0;
-  var done = sessions.filter(function (s) { return s.patientId === patient.id && s.attendance === ATT_DONE; }).length;
-  var paid = payments.filter(function (p) { return p.patientId === patient.id; })
+  var done = byPatient_('sessions', patient.id).filter(function (s) { return s.attendance === ATT_DONE; }).length;
+  var paid = byPatient_('payments', patient.id)
     .reduce(function (sum, p) { return sum + (Number(p.amount) || 0); }, 0);
   return { sessionsDone: done, charged: done * price, paid: paid, due: done * price - paid };
 }
 
-function patientCard_(p, sessions, payments) {
+function patientCard_(p) {
   var c = clean_(p);
-  c.balance = balanceFor_(p, sessions, payments);
+  c.balance = balanceFor_(p);
   var nowIso = now_();
-  var next = sessions.filter(function (s) {
-    return s.patientId === p.id && s.attendance === ATT_PLANNED && s.start >= nowIso;
-  }).sort(function (a, b) { return a.start < b.start ? -1 : 1; })[0];
-  c.nextSession = next ? next.start : '';
+  var next = '';
+  byPatient_('sessions', p.id).forEach(function (s) {
+    if (s.attendance === ATT_PLANNED && s.start >= nowIso && (!next || s.start < next)) next = s.start;
+  });
+  c.nextSession = next;
   return c;
 }
 
@@ -353,7 +489,7 @@ function getDashboard() {
 
   var active = patients.filter(function (p) { return p.status === STATUS_ACTIVE; });
   var debts = active.map(function (p) {
-    return { id: p.id, name: p.name, due: balanceFor_(p, sessions, payments).due };
+    return { id: p.id, name: p.name, due: balanceFor_(p).due };
   }).filter(function (d) { return d.due > 0; }).sort(function (a, b) { return b.due - a.due; });
 
   var month = today.slice(0, 7);
@@ -376,26 +512,22 @@ function getDashboard() {
 /* ---------- מטופלים ---------- */
 
 function listPatients(status) {
-  var sessions = readAll_('sessions');
-  var payments = readAll_('payments');
   return readAll_('patients')
     .filter(function (p) { return !status || p.status === status; })
     .sort(function (a, b) { return a.name.localeCompare(b.name, 'he'); })
-    .map(function (p) { return patientCard_(p, sessions, payments); });
+    .map(patientCard_);
 }
 
+/** תיק מטופל. הקבצים מהדרייב לא נטענים כאן (זה איטי) אלא רק כשפותחים את לשונית הטפסים. */
 function getPatient(id) {
   var p = byId_('patients', id);
-  var sessions = readAll_('sessions');
-  var payments = readAll_('payments');
-  var card = patientCard_(p, sessions, payments);
-  card.sessions = clean_(sessions.filter(function (s) { return s.patientId === id; })
+  var card = patientCard_(p);
+  card.sessions = clean_(byPatient_('sessions', id).slice()
     .sort(function (a, b) { return a.start < b.start ? 1 : -1; }));
-  card.payments = clean_(payments.filter(function (x) { return x.patientId === id; })
+  card.payments = clean_(byPatient_('payments', id).slice()
     .sort(function (a, b) { return a.date < b.date ? 1 : -1; }));
-  card.goals = clean_(readAll_('goals').filter(function (g) { return g.patientId === id; }));
-  card.files = listFiles(id);
-  var link = readAll_('links').filter(function (l) { return l.patientId === id && l.active === 'כן'; })[0];
+  card.goals = clean_(byPatient_('goals', id));
+  var link = byPatient_('links', id).filter(function (l) { return l.active === 'כן'; })[0];
   card.parentLink = link ? parentUrlFor_(link.token) : '';
   card.folderUrl = p.folderId ? 'https://drive.google.com/drive/folders/' + p.folderId : '';
   card.photo = photoOf_(p); // התמונה מגיעה באותה קריאה, בלי סיבוב נוסף לשרת
@@ -411,7 +543,7 @@ function savePatient(data) {
 
   if (data.id) {
     var old = byId_('patients', data.id);
-    update_('patients', function (r) { return r.id === data.id; }, clean);
+    updateById_('patients', data.id, clean);
     if (clean.name && clean.name !== old.name && old.folderId) {
       DriveApp.getFolderById(old.folderId).setName(clean.name);
     }
@@ -436,23 +568,24 @@ function archivePatient(id) {
   var p = byId_('patients', id);
   var pr = props_();
   if (p.folderId) DriveApp.getFolderById(p.folderId).moveTo(DriveApp.getFolderById(pr.archiveId));
-  update_('patients', function (r) { return r.id === id; }, { status: STATUS_ARCHIVE });
+  updateById_('patients', id, { status: STATUS_ARCHIVE });
   update_('links', function (l) { return l.patientId === id; }, { active: 'לא' });
   // ביטול פגישות עתידיות: מחיקה מהיומן ועדכון כל השורות בכתיבה אחת
   var nowIso = now_();
   var isFuture = function (s) { return s.patientId === id && s.attendance === ATT_PLANNED && s.start >= nowIso; };
-  readAll_('sessions').filter(isFuture).forEach(function (s) {
+  byPatient_('sessions', id).filter(isFuture).forEach(function (s) {
     var ev = eventFor_(s);
     if (ev) ev.deleteEvent();
   });
   update_('sessions', isFuture, { attendance: ATT_CANCELED, eventId: '' });
+  calendarChanged_();
   return true;
 }
 
 function restorePatient(id) {
   var p = byId_('patients', id);
   if (p.folderId) DriveApp.getFolderById(p.folderId).moveTo(DriveApp.getFolderById(props_().activeId));
-  update_('patients', function (r) { return r.id === id; }, { status: STATUS_ACTIVE });
+  updateById_('patients', id, { status: STATUS_ACTIVE });
   return true;
 }
 
@@ -471,7 +604,7 @@ function uploadPhoto(id, base64, mime, fileName) {
     try { DriveApp.getFileById(p.photoId).setTrashed(true); } catch (e) { /* התמונה הקודמת כבר נמחקה */ }
   }
   var file = DriveApp.getFolderById(p.folderId).createFile(blob).setName('תמונה - ' + p.name);
-  update_('patients', function (r) { return r.id === id; }, { photoId: file.getId() });
+  updateById_('patients', id, { photoId: file.getId() });
   return photoData(id);
 }
 
@@ -489,11 +622,17 @@ function photosData(ids) {
   return out;
 }
 
+/** תמונה כ-data URL. נשמרת במטמון 6 שעות לפי מזהה הקובץ (תמונה חדשה = מזהה חדש), כדי לא לקרוא מהדרייב כל פעם. */
 function photoOf_(p) {
   if (!p.photoId) return '';
+  var key = 'photo_' + p.photoId;
+  var cached = cacheGet_(key);
+  if (cached) return cached.url;
   try {
     var b = DriveApp.getFileById(p.photoId).getBlob();
-    return 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes());
+    var url = 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes());
+    cachePut_(key, { url: url }, 21600);
+    return url;
   } catch (e) {
     return '';
   }
@@ -503,10 +642,18 @@ function uploadForm(id, base64, mime, fileName) {
   var p = byId_('patients', id);
   var blob = Utilities.newBlob(Utilities.base64Decode(base64), mime, fileName);
   subFolder_(p, 'טפסים').createFile(blob);
+  cacheDel_(filesKey_(id));
   return listFiles(id);
 }
 
+function filesKey_(id) {
+  return 'files_' + id;
+}
+
+/** רשימת הקבצים בתיקיית המטופל. נשמרת במטמון 10 דקות; העלאה או שליחת סיכום מהאתר מרעננות אותה. */
 function listFiles(id) {
+  var cached = cacheGet_(filesKey_(id));
+  if (cached) return cached.files;
   var p = byId_('patients', id);
   if (!p.folderId) return [];
   var out = [];
@@ -518,7 +665,9 @@ function listFiles(id) {
         date: Utilities.formatDate(f.getDateCreated(), TZ, 'yyyy-MM-dd') });
     }
   });
-  return out.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+  out.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+  cachePut_(filesKey_(id), { files: out }, 600);
+  return out;
 }
 
 /* ---------- פגישות ויומן ---------- */
@@ -547,6 +696,7 @@ function scheduleSessions(patientId, start, duration, weeks) {
     created.push(row);
   }
   insertMany_('sessions', created); // כל הפגישות נכתבות לגיליון בבת אחת
+  calendarChanged_();
   return created.length;
 }
 
@@ -579,7 +729,8 @@ function updateSession(data) {
     if (cev) cev.deleteEvent();
     changes.eventId = '';
   }
-  update_('sessions', function (r) { return r.id === data.id; }, changes);
+  updateById_('sessions', data.id, changes);
+  if (changes.start || changes.eventId === '') calendarChanged_();
   return true;
 }
 
@@ -592,30 +743,48 @@ function cancelSession(id) {
   var s = byId_('sessions', id);
   var ev = eventFor_(s);
   if (ev) ev.deleteEvent();
-  update_('sessions', function (r) { return r.id === id; }, { attendance: ATT_CANCELED, eventId: '' });
+  updateById_('sessions', id, { attendance: ATT_CANCELED, eventId: '' });
+  calendarChanged_();
   return true;
+}
+
+/* היומן נשמר במטמון 2 דקות לכל שבוע. כל שינוי ביומן מהאתר מחליף את "גרסת היומן", וכך כל השבועות נקראים מחדש. */
+function calendarChanged_() {
+  try { CacheService.getScriptCache().put('calv', String(Date.now()), 21600); } catch (e) { /* מטמון לא חובה */ }
+}
+
+function weekEvents_(startDate) {
+  var c = CacheService.getScriptCache();
+  var key = 'week_' + (c.get('calv') || '0') + '_' + startDate;
+  var cached = cacheGet_(key);
+  if (cached) return cached.events;
+  var start = Utilities.parseDate(startDate + ' 00:00', TZ, 'yyyy-MM-dd HH:mm');
+  var end = new Date(start.getTime() + 7 * 864e5);
+  var events = CalendarApp.getDefaultCalendar().getEvents(start, end).map(function (ev) {
+    return {
+      id: ev.getId(),
+      title: ev.getTitle(),
+      start: Utilities.formatDate(ev.getStartTime(), TZ, "yyyy-MM-dd'T'HH:mm"),
+      end: Utilities.formatDate(ev.getEndTime(), TZ, "yyyy-MM-dd'T'HH:mm"),
+      allDay: ev.isAllDayEvent()
+    };
+  });
+  cachePut_(key, { events: events });
+  return events;
 }
 
 /** אירועי היומן לשבוע שמתחיל ב-startDate (yyyy-MM-dd), כולל אירועים שלא קשורים למערכת. */
 function getWeek(startDate) {
-  var start = Utilities.parseDate(startDate + ' 00:00', TZ, 'yyyy-MM-dd HH:mm');
-  var end = new Date(start.getTime() + 7 * 864e5);
-  var sessions = readAll_('sessions');
-  var patients = readAll_('patients');
-  var byEvent = {};
-  sessions.forEach(function (s) { if (s.eventId) byEvent[s.eventId] = s; });
-  var names = {};
-  patients.forEach(function (p) { names[p.id] = p.name; });
-  return CalendarApp.getDefaultCalendar().getEvents(start, end).map(function (ev) {
-    var s = byEvent[ev.getId()];
+  var byEvent = index_('sessions', 'eventId');
+  var patients = index_('patients', 'id');
+  return weekEvents_(startDate).map(function (ev) {
+    var s = (byEvent[ev.id] || [])[0];
+    var p = s ? (patients[s.patientId] || [])[0] : null;
     return {
-      title: ev.getTitle(),
-      start: Utilities.formatDate(ev.getStartTime(), TZ, "yyyy-MM-dd'T'HH:mm"),
-      end: Utilities.formatDate(ev.getEndTime(), TZ, "yyyy-MM-dd'T'HH:mm"),
-      allDay: ev.isAllDayEvent(),
+      title: ev.title, start: ev.start, end: ev.end, allDay: ev.allDay,
       sessionId: s ? s.id : '',
       patientId: s ? s.patientId : '',
-      patientName: s ? names[s.patientId] || '' : '',
+      patientName: p ? p.name : '',
       attendance: s ? s.attendance : ''
     };
   });
@@ -641,6 +810,7 @@ function sendSummary(sessionId, data) {
   body.getParagraphs().forEach(function (par) { par.setLeftToRight(false); });
   doc.saveAndClose();
   DriveApp.getFileById(doc.getId()).moveTo(subFolder_(p, 'סיכומי טיפול'));
+  cacheDel_(filesKey_(p.id));
 
   var html = '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6">' +
     '<p>שלום ' + esc_(p.parentName || '') + ',</p>' +
@@ -651,8 +821,7 @@ function sendSummary(sessionId, data) {
   MailApp.sendEmail({ to: p.parentEmail, subject: 'סיכום טיפול - ' + p.name + ' - ' + dateText,
     htmlBody: html, name: pr.therapistName || APP_NAME });
 
-  update_('sessions', function (r) { return r.id === sessionId; },
-    { sentAt: now_(), share: 'כן', docId: doc.getId() });
+  updateById_('sessions', sessionId, { sentAt: now_(), share: 'כן', docId: doc.getId() });
   return true;
 }
 
@@ -677,7 +846,7 @@ function addGoal(patientId, text) {
 }
 
 function setGoalStatus(id, status) {
-  update_('goals', function (g) { return g.id === id; }, { status: status === 'הושג' ? 'הושג' : 'בעבודה' });
+  updateById_('goals', id, { status: status === 'הושג' ? 'הושג' : 'בעבודה' });
   return true;
 }
 
@@ -721,7 +890,7 @@ function getPayments() {
       .sort(function (a, b) { return a.date < b.date ? 1 : -1; }),
     months: Object.keys(byMonth).sort().reverse().map(function (m) { return { month: m, total: byMonth[m] }; }),
     balances: patients.map(function (p) {
-      var b = balanceFor_(p, sessions, payments);
+      var b = balanceFor_(p);
       return { id: p.id, name: p.name, status: p.status, sessionsDone: b.sessionsDone, charged: b.charged, paid: b.paid, due: b.due };
     }).sort(function (a, b) { return b.due - a.due; })
   };
