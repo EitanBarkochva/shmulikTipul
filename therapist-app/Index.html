@@ -144,9 +144,10 @@
   function act(fn) {
     var args = Array.prototype.slice.call(arguments, 1);
     var calls = [[fn, args]];
-    if (lastLoad) calls.push([lastLoad.fn, lastLoad.args]);
+    var target = lastLoad; // המסך שהיה פתוח כשהפעולה התחילה (גם אם בינתיים עברו מסך)
+    if (target) calls.push([target.fn, target.args]);
     return call('batch', calls).then(function (res) {
-      if (lastLoad) preloaded = { key: JSON.stringify([lastLoad.fn, lastLoad.args]), data: res[1], t: Date.now() };
+      if (target) preloaded = { key: JSON.stringify([target.fn, target.args]), data: res[1], t: Date.now() };
       return res[0];
     });
   }

@@ -231,17 +231,30 @@ function table_(key) {
     if (cached && cached.rows) {
       _memo.tables[key] = cached;
     } else {
+      var ver = writeVer_(key);
       _memo.tables[key] = { t: Date.now(), rows: readSheet_(key) };
-      cachePut_(cacheKey_(key), _memo.tables[key]);
+      // אם בזמן הקריאה מישהו אחר כתב ללשונית, לא שומרים במטמון עותק שאולי כבר ישן
+      if (writeVer_(key) === ver) cachePut_(cacheKey_(key), _memo.tables[key]);
     }
   }
   return _memo.tables[key];
 }
 
-/** אחרי כתיבה: מעדכן את הטבלה בזיכרון ובמטמון במקום למחוק אותה. התוקף לא מתארך. */
+/** מונה כתיבות ללשונית (במטמון המשותף), כדי שקריאה איטית לא תדרוס במטמון כתיבה חדשה יותר */
+function writeVer_(key) {
+  try { return CacheService.getScriptCache().get('ver_' + cacheKey_(key)) || '0'; } catch (e) { return '0'; }
+}
+
+function bumpVer_(key) {
+  try { CacheService.getScriptCache().put('ver_' + cacheKey_(key), String(Date.now()) + Math.random(), 21600); } catch (e) { /* מטמון לא חובה */ }
+}
+
+/** אחרי כתיבה (בתוך הנעילה): מעדכן את הטבלה המשותפת במטמון, לא עותק מקומי ישן. התוקף לא מתארך. */
 function patchTable_(key, fn) {
+  bumpVer_(key);
   if (_memo.idx) delete _memo.idx[key];
-  var t = (_memo.tables && _memo.tables[key]) || cacheGet_(cacheKey_(key));
+  if (_memo.tables) delete _memo.tables[key];
+  var t = cacheGet_(cacheKey_(key));
   if (!t || !t.rows) return;
   fn(t.rows);
   _memo.tables = _memo.tables || {};
@@ -250,6 +263,7 @@ function patchTable_(key, fn) {
 }
 
 function invalidate_(key) {
+  bumpVer_(key);
   if (_memo.tables) delete _memo.tables[key];
   if (_memo.idx) delete _memo.idx[key];
   cacheDel_(cacheKey_(key));
@@ -300,19 +314,18 @@ function withLock_(fn) {
 /** מוסיף כמה שורות בכתיבה אחת */
 function insertMany_(key, objs) {
   if (!objs.length) return objs;
-  var first = withLock_(function () {
+  withLock_(function () {
     var sh = sheet_(key);
-    var at = sh.getLastRow() + 1;
-    sh.getRange(at, 1, objs.length, SCHEMA[key].cols.length)
+    var first = sh.getLastRow() + 1;
+    sh.getRange(first, 1, objs.length, SCHEMA[key].cols.length)
       .setValues(objs.map(function (o) { return toRow_(key, o); }));
-    return at;
-  });
-  patchTable_(key, function (rows) {
-    objs.forEach(function (o, i) {
-      var c = {};
-      for (var k in o) c[k] = o[k];
-      c._row = first + i;
-      rows.push(c);
+    patchTable_(key, function (rows) {
+      objs.forEach(function (o, i) {
+        var c = {};
+        for (var k in o) c[k] = o[k];
+        c._row = first + i;
+        rows.push(c);
+      });
     });
   });
   return objs;
@@ -348,12 +361,11 @@ function updateById_(key, id, changes) {
     Object.keys(changes).forEach(function (k) { r[k] = changes[k]; });
     range.setValues([toRow_(key, r)]);
     r._row = n;
+    patchTable_(key, function (rows) {
+      for (var i = 0; i < rows.length; i++) if (rows[i].id === id) { rows[i] = r; return; }
+      rows.push(r);
+    });
     return r;
-  });
-  if (!updated) return null;
-  patchTable_(key, function (rows) {
-    for (var i = 0; i < rows.length; i++) if (rows[i].id === id) { rows[i] = updated; return; }
-    rows.push(updated);
   });
   return updated;
 }
@@ -361,7 +373,6 @@ function updateById_(key, id, changes) {
 /** מעדכן את כל השורות שמתאימות: קריאה אחת וכתיבה אחת, מול הנתונים העדכניים בגיליון.
  *  changes = אובייקט שינויים, או פונקציה שמקבלת שורה ומחזירה את השינויים שלה. */
 function update_(key, match, changes) {
-  var fresh = null;
   var hit = withLock_(function () {
     var rows = readSheet_(key);
     var width = SCHEMA[key].cols.length;
@@ -376,16 +387,14 @@ function update_(key, match, changes) {
       block[r._row - first] = toRow_(key, r);
     });
     range.setValues(block);
-    fresh = rows;
-    return hit;
-  });
-  if (fresh) {
-    // קראנו עכשיו את כל הלשונית מהגיליון, אז שומרים אותה במטמון כטבלה טרייה
+    // קראנו עכשיו את כל הלשונית מהגיליון (בתוך הנעילה), אז שומרים אותה במטמון כטבלה טרייה
+    bumpVer_(key);
     if (_memo.idx) delete _memo.idx[key];
     _memo.tables = _memo.tables || {};
-    _memo.tables[key] = { t: Date.now(), rows: fresh };
+    _memo.tables[key] = { t: Date.now(), rows: rows };
     cachePut_(cacheKey_(key), _memo.tables[key]);
-  }
+    return hit;
+  });
   return hit;
 }
 
@@ -394,8 +403,8 @@ function deleteRows_(key, match) {
     var rows = readSheet_(key).filter(match).map(function (r) { return r._row; }).sort(function (a, b) { return b - a; });
     var sh = sheet_(key);
     rows.forEach(function (n) { sh.deleteRow(n); });
+    invalidate_(key); // מחיקה מזיזה את מספרי השורות, אז קוראים מחדש בפעם הבאה
   });
-  invalidate_(key); // מחיקה מזיזה את מספרי השורות, אז קוראים מחדש בפעם הבאה
 }
 
 function newId_() {
