@@ -295,482 +295,88 @@ function byId_(key, id) {
   return r;
 }
 
-/* ---------- חישובים ---------- */
+/* ---------- דף אחד: מטופלים והיסטוריית טיפולים ---------- */
 
-function balanceFor_(patient, sessions, payments) {
-  var price = Number(patient.price) || 0;
-  var done = sessions.filter(function (s) { return s.patientId === patient.id && s.attendance === ATT_DONE; }).length;
-  var paid = payments.filter(function (p) { return p.patientId === patient.id; })
-    .reduce(function (sum, p) { return sum + (Number(p.amount) || 0); }, 0);
-  return { sessionsDone: done, charged: done * price, paid: paid, due: done * price - paid };
+/** טיפול שנרשם בהיסטוריה: פגישה שהתקיימה או שיש לה סיכום */
+function isEntry_(s) {
+  return s.attendance !== ATT_CANCELED && (s.attendance === ATT_DONE || String(s.summary).trim() !== '');
 }
 
-function patientCard_(p, sessions, payments) {
-  var c = clean_(p);
-  c.balance = balanceFor_(p, sessions, payments);
-  var nowIso = now_();
-  var next = sessions.filter(function (s) {
-    return s.patientId === p.id && s.attendance === ATT_PLANNED && s.start >= nowIso;
-  }).sort(function (a, b) { return a.start < b.start ? -1 : 1; })[0];
-  c.nextSession = next ? next.start : '';
-  return c;
+function entryOut_(s) {
+  return { id: s.id, date: String(s.start).slice(0, 10), time: String(s.start).slice(11, 16), text: String(s.summary || '') };
 }
 
-/* ---------- דשבורד ---------- */
-
-function getDashboard() {
-  var patients = readAll_('patients');
-  var sessions = readAll_('sessions');
-  var payments = readAll_('payments');
-  var names = {}, byId = {};
-  patients.forEach(function (p) { names[p.id] = p.name; byId[p.id] = p; });
-  // פגישה + פרטי הילד וההורה שצריך בחלון הפגישה
-  var withPatient = function (s) {
-    var c = clean_(s), p = byId[s.patientId] || {};
-    c.patientName = p.name || '';
-    c.parentName = p.parentName || '';
-    c.parentEmail = p.parentEmail || '';
-    c.patientStatus = p.status || '';
-    return c;
-  };
-
-  var today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
-  var weekEnd = Utilities.formatDate(new Date(Date.now() + 7 * 864e5), TZ, 'yyyy-MM-dd');
-  var nowIso = now_();
-
-  var todaySessions = sessions.filter(function (s) {
-    return s.start.slice(0, 10) === today && s.attendance !== ATT_CANCELED;
-  }).sort(function (a, b) { return a.start < b.start ? -1 : 1; }).map(withPatient);
-
-  var upcoming = sessions.filter(function (s) {
-    return s.attendance === ATT_PLANNED && s.start.slice(0, 10) > today && s.start.slice(0, 10) < weekEnd;
-  }).sort(function (a, b) { return a.start < b.start ? -1 : 1; })
-    .map(function (s) { var c = clean_(s); c.patientName = names[s.patientId] || ''; return c; });
-
-  var needSummary = sessions.filter(function (s) {
-    return s.start < nowIso && s.start.slice(0, 10) !== today && s.attendance !== ATT_CANCELED && !String(s.summary).trim();
-  }).sort(function (a, b) { return a.start < b.start ? 1 : -1; }).map(withPatient);
-
-  var active = patients.filter(function (p) { return p.status === STATUS_ACTIVE; });
-  var debts = active.map(function (p) {
-    return { id: p.id, name: p.name, due: balanceFor_(p, sessions, payments).due };
-  }).filter(function (d) { return d.due > 0; }).sort(function (a, b) { return b.due - a.due; });
-
-  var month = today.slice(0, 7);
-  var monthIncome = payments.filter(function (p) { return String(p.date).slice(0, 7) === month; })
-    .reduce(function (s, p) { return s + (Number(p.amount) || 0); }, 0);
-
-  return {
-    therapistName: props_().therapistName,
-    today: today,
-    todaySessions: todaySessions,
-    activeCount: active.length,
-    upcoming: upcoming,
-    needSummary: needSummary.slice(0, 20),
-    debts: debts,
-    totalDue: debts.reduce(function (s, d) { return s + d.due; }, 0),
-    monthIncome: monthIncome
-  };
-}
-
-/* ---------- מטופלים ---------- */
-
-function listPatients(status) {
-  var sessions = readAll_('sessions');
-  var payments = readAll_('payments');
+/** כל המטופלים, עם כל הטיפולים של כל אחד (מהחדש לישן), בקריאה אחת לשרת */
+function getAll() {
+  var byPatient = {};
+  readAll_('sessions').filter(isEntry_).forEach(function (s) {
+    (byPatient[s.patientId] = byPatient[s.patientId] || []).push(s);
+  });
   return readAll_('patients')
-    .filter(function (p) { return !status || p.status === status; })
     .sort(function (a, b) { return a.name.localeCompare(b.name, 'he'); })
-    .map(function (p) { return patientCard_(p, sessions, payments); });
-}
-
-function getPatient(id) {
-  var p = byId_('patients', id);
-  var sessions = readAll_('sessions');
-  var payments = readAll_('payments');
-  var card = patientCard_(p, sessions, payments);
-  card.sessions = clean_(sessions.filter(function (s) { return s.patientId === id; })
-    .sort(function (a, b) { return a.start < b.start ? 1 : -1; }));
-  card.payments = clean_(payments.filter(function (x) { return x.patientId === id; })
-    .sort(function (a, b) { return a.date < b.date ? 1 : -1; }));
-  card.goals = clean_(readAll_('goals').filter(function (g) { return g.patientId === id; }));
-  card.files = listFiles(id);
-  var link = readAll_('links').filter(function (l) { return l.patientId === id && l.active === 'כן'; })[0];
-  card.parentLink = link ? parentUrlFor_(link.token) : '';
-  card.folderUrl = p.folderId ? 'https://drive.google.com/drive/folders/' + p.folderId : '';
-  card.photo = photoOf_(p); // התמונה מגיעה באותה קריאה, בלי סיבוב נוסף לשרת
-  return card;
+    .map(function (p) {
+      var c = clean_(p);
+      c.entries = (byPatient[p.id] || [])
+        .sort(function (a, b) { return a.start < b.start ? 1 : -1; })
+        .map(entryOut_);
+      return c;
+    });
 }
 
 function savePatient(data) {
-  var fields = ['name', 'birthDate', 'parentName', 'parentPhone', 'parentEmail', 'reason', 'startDate', 'price', 'notes'];
+  var fields = ['name', 'birthDate', 'parentName', 'parentPhone', 'parentEmail', 'reason', 'notes'];
   var clean = {};
   fields.forEach(function (f) { if (data[f] !== undefined) clean[f] = String(data[f]).trim(); });
-  if (clean.price !== undefined) clean.price = Number(clean.price) || 0;
-  if (!clean.name && !data.id) throw new Error('חובה למלא שם');
+  if (!clean.name) throw new Error('חובה למלא שם');
 
   if (data.id) {
-    var old = byId_('patients', data.id);
+    byId_('patients', data.id);
     update_('patients', function (r) { return r.id === data.id; }, clean);
-    if (clean.name && clean.name !== old.name && old.folderId) {
-      DriveApp.getFolderById(old.folderId).setName(clean.name);
-    }
     return data.id;
   }
 
-  var pr = props_();
-  var folder = DriveApp.getFolderById(pr.activeId).createFolder(clean.name);
-  folder.createFolder('טפסים');
-  folder.createFolder('סיכומי טיפול');
   var p = {
-    id: newId_(), status: STATUS_ACTIVE, folderId: folder.getId(), photoId: '', createdAt: now_(),
-    startDate: clean.startDate || Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'),
-    price: clean.price === undefined || clean.price === 0 ? Number(pr.defaultPrice) || 0 : clean.price
+    id: newId_(), status: STATUS_ACTIVE, folderId: '', photoId: '', createdAt: now_(),
+    startDate: Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'),
+    price: Number(props_().defaultPrice) || 0
   };
-  fields.forEach(function (f) { if (p[f] === undefined) p[f] = clean[f] || ''; });
+  fields.forEach(function (f) { p[f] = clean[f] || ''; });
   insert_('patients', p);
   return p.id;
 }
 
-function archivePatient(id) {
-  var p = byId_('patients', id);
-  var pr = props_();
-  if (p.folderId) DriveApp.getFolderById(p.folderId).moveTo(DriveApp.getFolderById(pr.archiveId));
-  update_('patients', function (r) { return r.id === id; }, { status: STATUS_ARCHIVE });
-  update_('links', function (l) { return l.patientId === id; }, { active: 'לא' });
-  // ביטול פגישות עתידיות: מחיקה מהיומן ועדכון כל השורות בכתיבה אחת
-  var nowIso = now_();
-  var isFuture = function (s) { return s.patientId === id && s.attendance === ATT_PLANNED && s.start >= nowIso; };
-  readAll_('sessions').filter(isFuture).forEach(function (s) {
-    var ev = eventFor_(s);
-    if (ev) ev.deleteEvent();
-  });
-  update_('sessions', isFuture, { attendance: ATT_CANCELED, eventId: '' });
-  return true;
-}
-
-function restorePatient(id) {
-  var p = byId_('patients', id);
-  if (p.folderId) DriveApp.getFolderById(p.folderId).moveTo(DriveApp.getFolderById(props_().activeId));
-  update_('patients', function (r) { return r.id === id; }, { status: STATUS_ACTIVE });
-  return true;
-}
-
-/* ---------- קבצים ותמונה ---------- */
-
-function subFolder_(patient, name) {
-  var parent = DriveApp.getFolderById(patient.folderId);
-  var it = parent.getFoldersByName(name);
-  return it.hasNext() ? it.next() : parent.createFolder(name);
-}
-
-function uploadPhoto(id, base64, mime, fileName) {
-  var p = byId_('patients', id);
-  var blob = Utilities.newBlob(Utilities.base64Decode(base64), mime, fileName || 'photo');
-  if (p.photoId) {
-    try { DriveApp.getFileById(p.photoId).setTrashed(true); } catch (e) { /* התמונה הקודמת כבר נמחקה */ }
-  }
-  var file = DriveApp.getFolderById(p.folderId).createFile(blob).setName('תמונה - ' + p.name);
-  update_('patients', function (r) { return r.id === id; }, { photoId: file.getId() });
-  return photoData(id);
-}
-
-/** מחזיר את התמונה כ-data URL (קטנה), כדי שתוצג גם בלי הרשאות נוספות. */
-function photoData(id) {
-  return photoOf_(byId_('patients', id));
-}
-
-/** תמונות של כמה מטופלים בקריאה אחת לשרת: {id: dataUrl} */
-function photosData(ids) {
-  var want = {};
-  (ids || []).forEach(function (id) { want[id] = true; });
-  var out = {};
-  readAll_('patients').forEach(function (p) { if (want[p.id]) out[p.id] = photoOf_(p); });
-  return out;
-}
-
-function photoOf_(p) {
-  if (!p.photoId) return '';
-  try {
-    var b = DriveApp.getFileById(p.photoId).getBlob();
-    return 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes());
-  } catch (e) {
-    return '';
-  }
-}
-
-function uploadForm(id, base64, mime, fileName) {
-  var p = byId_('patients', id);
-  var blob = Utilities.newBlob(Utilities.base64Decode(base64), mime, fileName);
-  subFolder_(p, 'טפסים').createFile(blob);
-  return listFiles(id);
-}
-
-function listFiles(id) {
-  var p = byId_('patients', id);
-  if (!p.folderId) return [];
-  var out = [];
-  ['טפסים', 'סיכומי טיפול'].forEach(function (name) {
-    var files = subFolder_(p, name).getFiles();
-    while (files.hasNext()) {
-      var f = files.next();
-      out.push({ name: f.getName(), url: f.getUrl(), folder: name,
-        date: Utilities.formatDate(f.getDateCreated(), TZ, 'yyyy-MM-dd') });
-    }
-  });
-  return out.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
-}
-
-/* ---------- פגישות ויומן ---------- */
-
-/** קובע פגישה אחת, או פגישה שבועית קבועה ל-weeks שבועות. start בפורמט yyyy-MM-ddTHH:mm */
-function scheduleSessions(patientId, start, duration, weeks) {
-  var p = byId_('patients', patientId);
-  if (p.status !== STATUS_ACTIVE) throw new Error('המטופל בארכיון');
-  duration = Number(duration) || Number(props_().defaultDuration) || 45;
-  weeks = Math.min(Math.max(Number(weeks) || 1, 1), 52);
-  var cal = CalendarApp.getDefaultCalendar();
-  parseLocal_(start); // בדיקת תקינות
-  var m = String(start).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/);
-  var created = [];
-  for (var i = 0; i < weeks; i++) {
-    // מקדמים בימים לפי לוח השנה ושומרים על אותה שעה מקומית, גם במעבר שעון קיץ/חורף
-    var day = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + i * 7));
-    var s = parseLocal_(day.toISOString().slice(0, 10) + 'T' + m[4]);
-    var e = new Date(s.getTime() + duration * 60000);
-    var ev = cal.createEvent('טיפול: ' + p.name, s, e, { description: 'TipulSmulik ' + p.id });
-    var row = {
-      id: newId_(), patientId: p.id, start: Utilities.formatDate(s, TZ, "yyyy-MM-dd'T'HH:mm"),
-      duration: duration, eventId: ev.getId(), attendance: ATT_PLANNED, summary: '', score: '',
-      domain: '', share: 'לא', sentAt: '', docId: ''
-    };
-    created.push(row);
-  }
-  insertMany_('sessions', created); // כל הפגישות נכתבות לגיליון בבת אחת
-  return created.length;
-}
-
-function parseLocal_(iso) {
-  var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
-  if (!m) throw new Error('מועד לא תקין');
-  // Utilities.parseDate מפרש לפי אזור הזמן של ישראל
-  return Utilities.parseDate(m[1] + '-' + m[2] + '-' + m[3] + ' ' + m[4] + ':' + m[5], TZ, 'yyyy-MM-dd HH:mm');
-}
-
-function updateSession(data) {
-  var allowed = ['attendance', 'summary', 'score', 'domain', 'share'];
-  var changes = {};
-  allowed.forEach(function (f) { if (data[f] !== undefined) changes[f] = data[f]; });
-  if (changes.score !== undefined && changes.score !== '') {
-    var n = Number(changes.score);
-    if (!(n >= 1 && n <= 10)) throw new Error('הציון צריך להיות בין 1 ל-10');
-    changes.score = n;
-  }
-  var s = byId_('sessions', data.id);
-  if (data.start && data.start !== s.start) {
-    var start = parseLocal_(data.start);
-    var end = new Date(start.getTime() + (Number(s.duration) || 45) * 60000);
-    var ev = eventFor_(s);
-    if (ev) ev.setTime(start, end);
-    changes.start = Utilities.formatDate(start, TZ, "yyyy-MM-dd'T'HH:mm");
-  }
-  if (changes.attendance === ATT_CANCELED && s.attendance !== ATT_CANCELED) {
-    var cev = eventFor_(s);
-    if (cev) cev.deleteEvent();
-    changes.eventId = '';
-  }
-  update_('sessions', function (r) { return r.id === data.id; }, changes);
-  return true;
-}
-
-function eventFor_(s) {
-  if (!s.eventId) return null;
-  try { return CalendarApp.getDefaultCalendar().getEventById(s.eventId); } catch (e) { return null; }
-}
-
-function cancelSession(id) {
-  var s = byId_('sessions', id);
-  var ev = eventFor_(s);
-  if (ev) ev.deleteEvent();
-  update_('sessions', function (r) { return r.id === id; }, { attendance: ATT_CANCELED, eventId: '' });
-  return true;
-}
-
-/** אירועי היומן לשבוע שמתחיל ב-startDate (yyyy-MM-dd), כולל אירועים שלא קשורים למערכת. */
-function getWeek(startDate) {
-  var start = Utilities.parseDate(startDate + ' 00:00', TZ, 'yyyy-MM-dd HH:mm');
-  var end = new Date(start.getTime() + 7 * 864e5);
-  var sessions = readAll_('sessions');
-  var patients = readAll_('patients');
-  var byEvent = {};
-  sessions.forEach(function (s) { if (s.eventId) byEvent[s.eventId] = s; });
-  var names = {};
-  patients.forEach(function (p) { names[p.id] = p.name; });
-  return CalendarApp.getDefaultCalendar().getEvents(start, end).map(function (ev) {
-    var s = byEvent[ev.getId()];
-    return {
-      title: ev.getTitle(),
-      start: Utilities.formatDate(ev.getStartTime(), TZ, "yyyy-MM-dd'T'HH:mm"),
-      end: Utilities.formatDate(ev.getEndTime(), TZ, "yyyy-MM-dd'T'HH:mm"),
-      allDay: ev.isAllDayEvent(),
-      sessionId: s ? s.id : '',
-      patientId: s ? s.patientId : '',
-      patientName: s ? names[s.patientId] || '' : '',
-      attendance: s ? s.attendance : ''
-    };
-  });
-}
-
-/* ---------- סיכומים להורים ---------- */
-
-/** data (לא חובה): שמירת השינויים בפגישה לפני השליחה, באותה קריאה לשרת */
-function sendSummary(sessionId, data) {
-  if (data) { data.id = sessionId; updateSession(data); }
-  var s = byId_('sessions', sessionId);
-  var p = byId_('patients', s.patientId);
-  if (!String(s.summary).trim()) throw new Error('אין סיכום לשלוח');
-  if (!p.parentEmail) throw new Error('אין מייל הורה בתיק');
-  var pr = props_();
-  var dateText = formatHe_(s.start);
-
-  var doc = DocumentApp.create('סיכום טיפול - ' + p.name + ' - ' + s.start.slice(0, 10));
-  var body = doc.getBody();
-  body.appendParagraph('סיכום טיפול - ' + p.name).setHeading(DocumentApp.ParagraphHeading.HEADING1);
-  body.appendParagraph('מועד: ' + dateText);
-  body.appendParagraph(String(s.summary));
-  body.getParagraphs().forEach(function (par) { par.setLeftToRight(false); });
-  doc.saveAndClose();
-  DriveApp.getFileById(doc.getId()).moveTo(subFolder_(p, 'סיכומי טיפול'));
-
-  var html = '<div dir="rtl" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6">' +
-    '<p>שלום ' + esc_(p.parentName || '') + ',</p>' +
-    '<p>מצורף סיכום המפגש של ' + esc_(p.name) + ' מתאריך ' + esc_(dateText) + ':</p>' +
-    '<blockquote style="border-right:3px solid #4a7bd0;margin:0;padding:4px 12px;white-space:pre-wrap">' +
-    esc_(String(s.summary)) + '</blockquote>' +
-    '<p>בברכה,<br>' + esc_(pr.therapistName || '') + '</p></div>';
-  MailApp.sendEmail({ to: p.parentEmail, subject: 'סיכום טיפול - ' + p.name + ' - ' + dateText,
-    htmlBody: html, name: pr.therapistName || APP_NAME });
-
-  update_('sessions', function (r) { return r.id === sessionId; },
-    { sentAt: now_(), share: 'כן', docId: doc.getId() });
-  return true;
-}
-
-function formatHe_(iso) {
-  var d = String(iso);
-  return d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) + (d.length > 10 ? ' ' + d.slice(11, 16) : '');
-}
-
-function esc_(s) {
-  return String(s).replace(/[&<>"']/g, function (c) {
-    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-  });
-}
-
-/* ---------- יעדים ---------- */
-
-function addGoal(patientId, text) {
+/** מוסיף טיפול להיסטוריה. date בפורמט yyyy-MM-dd */
+function addEntry(patientId, date, text) {
   byId_('patients', patientId);
-  if (!String(text).trim()) throw new Error('יעד ריק');
-  insert_('goals', { id: newId_(), patientId: patientId, text: String(text).trim(), createdAt: now_(), status: 'בעבודה' });
-  return true;
-}
-
-function setGoalStatus(id, status) {
-  update_('goals', function (g) { return g.id === id; }, { status: status === 'הושג' ? 'הושג' : 'בעבודה' });
-  return true;
-}
-
-function deleteGoal(id) {
-  deleteRows_('goals', function (g) { return g.id === id; });
-  return true;
-}
-
-/* ---------- תשלומים ---------- */
-
-function addPayment(data) {
-  byId_('patients', data.patientId);
-  var amount = Number(data.amount);
-  if (!(amount > 0)) throw new Error('סכום לא תקין');
-  insert_('payments', {
-    id: newId_(), patientId: data.patientId,
-    date: data.date || Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'),
-    amount: amount, method: data.method || '', note: data.note || ''
+  text = String(text || '').trim();
+  if (!text) throw new Error('כתוב מה היה בטיפול');
+  var start = entryStart_(date);
+  insert_('sessions', {
+    id: newId_(), patientId: patientId, start: start, duration: Number(props_().defaultDuration) || 45,
+    eventId: '', attendance: ATT_DONE, summary: text, score: '', domain: '', share: 'לא', sentAt: '', docId: ''
   });
   return true;
 }
 
-function deletePayment(id) {
-  deleteRows_('payments', function (p) { return p.id === id; });
+function updateEntry(id, date, text) {
+  var s = byId_('sessions', id);
+  text = String(text || '').trim();
+  if (!text) throw new Error('הטקסט ריק');
+  var changes = { summary: text, attendance: ATT_DONE };
+  if (date && date !== String(s.start).slice(0, 10)) changes.start = entryStart_(date);
+  update_('sessions', function (r) { return r.id === id; }, changes);
   return true;
 }
 
-function getPayments() {
-  var patients = readAll_('patients');
-  var sessions = readAll_('sessions');
-  var payments = readAll_('payments');
-  var names = {};
-  patients.forEach(function (p) { names[p.id] = p.name; });
-  var byMonth = {};
-  payments.forEach(function (p) {
-    var m = String(p.date).slice(0, 7);
-    byMonth[m] = (byMonth[m] || 0) + (Number(p.amount) || 0);
-  });
-  return {
-    payments: clean_(payments).map(function (p) { p.patientName = names[p.patientId] || ''; return p; })
-      .sort(function (a, b) { return a.date < b.date ? 1 : -1; }),
-    months: Object.keys(byMonth).sort().reverse().map(function (m) { return { month: m, total: byMonth[m] }; }),
-    balances: patients.map(function (p) {
-      var b = balanceFor_(p, sessions, payments);
-      return { id: p.id, name: p.name, status: p.status, sessionsDone: b.sessionsDone, charged: b.charged, paid: b.paid, due: b.due };
-    }).sort(function (a, b) { return b.due - a.due; })
-  };
-}
-
-/* ---------- קישורי הורים ---------- */
-
-function parentUrlFor_(token) {
-  var base = props_().parentUrl;
-  if (!base) return '';
-  return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'k=' + token;
-}
-
-function createParentLink(patientId) {
-  var p = byId_('patients', patientId);
-  if (p.status !== STATUS_ACTIVE) throw new Error('המטופל בארכיון');
-  if (!props_().parentUrl) throw new Error('צריך קודם להגדיר את כתובת דף ההורים בהגדרות');
-  update_('links', function (l) { return l.patientId === patientId; }, { active: 'לא' });
-  var token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
-  insert_('links', { patientId: patientId, token: token, createdAt: now_(), active: 'כן' });
-  return parentUrlFor_(token);
-}
-
-function revokeParentLink(patientId) {
-  update_('links', function (l) { return l.patientId === patientId; }, { active: 'לא' });
+function deleteEntry(id) {
+  deleteRows_('sessions', function (r) { return r.id === id; });
   return true;
 }
 
-/* ---------- הגדרות ---------- */
-
-function getSettings() {
-  var p = props_();
-  return {
-    therapistName: p.therapistName, defaultPrice: p.defaultPrice, defaultDuration: p.defaultDuration,
-    parentUrl: p.parentUrl, sheetId: p.sheetId,
-    sheetUrl: 'https://docs.google.com/spreadsheets/d/' + p.sheetId,
-    rootUrl: 'https://drive.google.com/drive/folders/' + p.rootId
-  };
-}
-
-function saveSettings(s) {
-  var url = String(s.parentUrl || '').trim();
-  if (url && !/^https:\/\/script\.google\.com\//.test(url)) throw new Error('כתובת דף ההורים צריכה להתחיל ב-https://script.google.com/');
-  PropertiesService.getScriptProperties().setProperties({
-    therapistName: String(s.therapistName || '').trim(),
-    defaultPrice: String(Number(s.defaultPrice) || 0),
-    defaultDuration: String(Number(s.defaultDuration) || 45),
-    parentUrl: url
-  });
-  _memo = {};
-  return getSettings();
+/** תאריך היום מקבל את השעה הנוכחית; תאריך אחר מקבל 12:00, כדי שהסדר יישמר */
+function entryStart_(date) {
+  var today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  date = String(date || today);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('תאריך לא תקין');
+  return date === today ? now_() : date + 'T12:00';
 }
